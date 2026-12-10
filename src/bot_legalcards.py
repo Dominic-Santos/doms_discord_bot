@@ -96,13 +96,13 @@ class LegalCardsBot:
             self.card_database = {}
 
     def add_legal_cards_commands(self):
-        @self.admin_pokemon.command(
+        @self.domsbot.command(
             description="Sync the legal cards list for deck validation"
         )
         async def refresh_card_data(ctx):
             await self.get_legal_cards(ctx)  # pragma: no cover
 
-        @self.admin_pokemon.command(
+        @self.domsbot.command(
             description="Sync the banned cards list for deck validation"
         )
         async def update_banned_cards(ctx):

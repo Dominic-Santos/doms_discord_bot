@@ -69,14 +69,16 @@ class TournamentClearSignupsSelectView(discord.ui.View):  # pragma: no cover
 
 class AdminBot:
     def add_admin_commands(self):  # pragma: no cover
-        maintenance = self.admin.create_subgroup(
+        maintenance = self.domsbot.create_subgroup(
             "maintenance", "Manage bot maintenance"
         )
-        tournament = self.admin.create_subgroup(
+        tournament = self.domsbot.create_subgroup(
             "tournament", "Manage tournament sign-up windows"
         )
         self.add_tournament_mode_commands(tournament)
-        organizer = self.bot.create_group("organizer", "Manage tournaments")
+        organizer = self.bot.create_group(
+            "organizer", "Tournament organizer commands"
+        ).create_subgroup("tournament", "Manage tournaments")
 
         @maintenance.command(
             description="Check if the bot is in maintenance mode"
@@ -95,7 +97,7 @@ class AdminBot:
                 self.logger
             ))
 
-        @self.admin.command(
+        @self.domsbot.command(
             name="remove_everything",
             description="Delete ALL bot data and leave this server",
         )

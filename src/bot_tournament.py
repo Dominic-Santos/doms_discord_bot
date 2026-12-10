@@ -334,17 +334,17 @@ class TournamentBot:
                 ephemeral=True,
             )
 
-        @self.admin_pokemon.command(description="Update the sign-up sheet")
+        @self.domsbot.command(description="Update the sign-up sheet")
         async def update_signup_sheet(ctx):
             await self.update_signup_sheet(ctx)  # pragma: no cover
 
-        @self.admin_pokemon.command(
+        @self.domsbot.command(
             description="Set the output channel for tournament sign-ups"
         )
         async def set_tournament_channel(ctx):
             await self.set_tournament_channel(ctx)  # pragma: no cover
 
-        @self.admin_pokemon.command(
+        @self.domsbot.command(
             description="Test output channel for tournament sign-ups"
         )
         async def test_tournament_channel(ctx):

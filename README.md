@@ -69,9 +69,9 @@ python main.py
 1. Quick verification commands:
 
 - `/about`
-- `/admin maintenance check`
-- `/admin pokemon set_tournament_channel`
-- `/organizer create` then complete the form with the requested values
+- `/domsbot maintenance check`
+- `/domsbot set_tournament_channel`
+- `/organizer tournament create` then complete the form with the requested values
 
 Commands with fields open a Pycord form after the command is selected. Submit
 the form to run the command; fields are no longer entered inline in the slash
@@ -90,22 +90,19 @@ Or create your own bot and add it to your server by following the
 
 ## Role-Based Commands
 
-Some commands are intended for server administrators only. It is recommended to
-restrict command access based on server roles through your server integration
-settings.
+The bot is built for three kinds of people. These roles are expected but not
+mandatory: Discord decides who can use which commands, and you can give one
+person several roles or skip the organizer role entirely and let admins do it
+all. The bot does not check roles itself. Set access per command group under
+Server Settings → Integrations.
 
-Admin command groups:
+| Role | Who | What they do | Command groups |
+| --- | --- | --- | --- |
+| User | Players | Sign up for tournaments and check whether their decks are valid. | `/deck`, `/signup` |
+| Organizer | Tournament organizers | Create and run tournaments: create, close, list sign-ups, clear and delete. | `/organizer` |
+| Admin | Server admins | Set up the bot: tournament mode, followed stores, channels, newsfeed and maintenance. | `/domsbot`, `/events`, `/newsfeed` |
 
-- `/admin`
-- `/newsfeed`
-- `/events`
-
-User command groups:
-
-- `/help`
-- `/about`
-- `/deck`
-- `/tournament`
+`/help` and `/about` are for everyone, whatever their role, so anyone can open the documentation.
 
 ## Commands
 
@@ -113,60 +110,73 @@ User command groups:
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
-| `/help` | User | - | Opens the documentation link. |
-| `/about` | User | - | Shows bot info and creator details. |
+| `/help` | Everyone | - | Explains what the bot does and links to this documentation. |
+| `/about` | Everyone | - | Shows the bot's credits. |
 
 ### Admin - Maintenance
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
-| `/admin maintenance check` | Admin | - | Check whether maintenance mode is on or off. |
-| `/admin maintenance toggle` | Admin | `password` | Toggle maintenance mode. |
+| `/domsbot maintenance check` | Admin | - | Check whether maintenance mode is on or off. |
+| `/domsbot maintenance toggle` | Admin | `password` | Toggle maintenance mode. |
 
-### Tournament Management (`/organizer` and `/admin tournament`)
+### Admin - Tournament Setup
 
-`/organizer` commands are for tournament organizers; set who can use them in Discord (Server Settings → Integrations). `/admin tournament` commands set up the bot.
+These commands configure how the bot handles tournaments for the server. They
+sit under `/domsbot` because they change bot behavior (sign-ups on/off, which
+stores are scraped, where updates are posted), and only server admins should do
+that.
 
 | Command | Required Role | Parameters | Description |
 | --- | --- | --- | --- |
-| `/organizer create` | Organizer | `name`, `expire_datetime`, `format`, `require_decklist` | Open a form to create a new named tournament (needs mode `manual` or `manual + automatic`). `require_decklist` is `yes` or `no`; with `no`, players sign up without a deck. |
-| `/admin tournament set_mode` | Admin | `mode` | `off` (default, sign-ups say the feature is turned off), `manual`, `automatic` or `manual + automatic`. |
-| `/admin tournament add_store` | Admin | `guid`, `cutoff` | Automatically create tournaments from a store's events. `cutoff` is when sign-ups close: `event start`, `1 hour before`, `12 hours before` or `the day before`. Challenges and cups require a decklist, other events don't; leagues are skipped. |
-| `/admin tournament remove_store` | Admin | `guid` | Stop creating tournaments for a store. |
-| `/admin tournament set_updates` | Admin | `updates` | `on`/`off`: post created, canceled and moved tournaments in the store events channel (`/events pokemon set_store_channel`). Moved or canceled tournaments have their sign-ups cleared. |
-| `/admin tournament sync` | Admin | - | Create/update automatic tournaments now (also runs daily at 09:30). |
-| `/organizer list` | Organizer | - | List all tournaments with their status (OPEN/CLOSED). |
-| `/organizer signups` | Organizer | - | List every tournament and its players as compact name, ID, and DOB entries. |
-| `/organizer clear_signups` | Organizer | Select a tournament | Clear sign-ups for one specific tournament while leaving other tournaments alone. |
-| `/organizer delete` | Organizer | `tournament_id` | Open a form to delete a tournament. |
-| `/organizer close` | Organizer | Select a tournament | Select an open tournament and close only that tournament. |
-| `/organizer delete_closed` | Organizer | - | Delete every tournament whose expiration has passed. |
+| `/domsbot tournament set_mode` | Admin | `mode` | `off` (default, sign-ups say the feature is turned off), `manual`, `automatic` or `manual + automatic`. |
+| `/domsbot tournament add_store` | Admin | `guid`, `cutoff` | Automatically create tournaments from a store's events. `cutoff` is when sign-ups close: `event start`, `1 hour before`, `12 hours before` or `the day before`. Challenges and cups require a decklist, other events don't; leagues are skipped. |
+| `/domsbot tournament remove_store` | Admin | `guid` | Stop creating tournaments for a store. |
+| `/domsbot tournament set_updates` | Admin | `updates` | `on`/`off`: post created, canceled and moved tournaments in the store events channel (`/events set_store_channel`). Moved or canceled tournaments have their sign-ups cleared. |
+| `/domsbot tournament sync` | Admin | - | Create/update automatic tournaments now (also runs daily at 09:30). |
 
-### Admin - Pokemon
+### Organizer - Tournament Management
+
+These commands run individual tournaments day to day. They live under
+`/organizer`, separate from `/domsbot`, so tournament organizers can manage
+events without being given admin rights. Choose who can use `/organizer` in
+Discord (Server Settings → Integrations); the bot does not check roles itself.
+
+| Command | Required Role | Parameters | Description |
+| --- | --- | --- | --- |
+| `/organizer tournament create` | Organizer | `name`, `expire_datetime`, `format`, `require_decklist` | Open a form to create a new named tournament (needs mode `manual` or `manual + automatic`). `require_decklist` is `yes` or `no`; with `no`, players sign up without a deck. |
+| `/organizer tournament list` | Organizer | - | List all tournaments with their status (OPEN/CLOSED). |
+| `/organizer tournament signups` | Organizer | - | List every tournament and its players as compact name, ID, and DOB entries. |
+| `/organizer tournament clear_signups` | Organizer | Select a tournament | Clear sign-ups for one specific tournament while leaving other tournaments alone. |
+| `/organizer tournament delete` | Organizer | `tournament_id` | Open a form to delete a tournament. |
+| `/organizer tournament close` | Organizer | Select a tournament | Select an open tournament and close only that tournament. |
+| `/organizer tournament delete_closed` | Organizer | - | Delete every tournament whose expiration has passed. |
+
+### Admin - Bot Setup
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
-| `/admin pokemon set_tournament_channel` | Admin | - | Set current channel as tournament output channel. |
-| `/admin pokemon test_tournament_channel` | Admin | - | Send a test message to the tournament output channel. |
-| `/admin pokemon refresh_card_data` | Admin | - | Refresh legal cards, set codes and the full card database used for validation. |
-| `/admin pokemon update_banned_cards` | Admin | - | Refresh banned cards (Limitless `bans:` search) used for validation. |
-| `/admin pokemon update_signup_sheet` | Admin | - | Refresh tournament sign-up sheet image from the Play! Pokémon deck list PDF. |
+| `/domsbot set_tournament_channel` | Admin | - | Set current channel as tournament output channel. |
+| `/domsbot test_tournament_channel` | Admin | - | Send a test message to the tournament output channel. |
+| `/domsbot refresh_card_data` | Admin | - | Refresh legal cards, set codes and the full card database used for validation. |
+| `/domsbot update_banned_cards` | Admin | - | Refresh banned cards (Limitless `bans:` search) used for validation. |
+| `/domsbot update_signup_sheet` | Admin | - | Refresh tournament sign-up sheet image from the Play! Pokémon deck list PDF. |
 
-### Events - Pokemon
+### Events
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
-| `/events pokemon follow_premier` | Admin | - | Follow premier events. |
-| `/events pokemon unfollow_premier` | Admin | - | Stop following premier events. |
-| `/events pokemon follow_store` | Admin | `guid` | Open a form to follow events for a store GUID. |
-| `/events pokemon unfollow_store` | Admin | `guid` | Open a form to stop following events for a store GUID. |
-| `/events pokemon unfollow_all` | Admin | - | Stop following all events. |
-| `/events pokemon sync` | Admin | - | Sync followed events into Discord scheduled events. |
-| `/events pokemon delete_all` | Admin | - | Cancel bot-created Discord events in the server. |
-| `/events pokemon set_premier_channel` | Admin | - | Set the channel where premier event updates are announced. |
-| `/events pokemon set_store_channel` | Admin | - | Set the channel where followed store event updates are announced. |
-| `/events pokemon set_mode` | Admin | `source`, `mode` | Choose for premier or followed store events whether to create Discord events, post in the channel, or both (default). |
-| `/events pokemon remove_channel` | Admin | - | Remove both event update notification channels. |
+| `/events follow_premier` | Admin | - | Follow premier events. |
+| `/events unfollow_premier` | Admin | - | Stop following premier events. |
+| `/events follow_store` | Admin | `guid` | Open a form to follow events for a store GUID. |
+| `/events unfollow_store` | Admin | `guid` | Open a form to stop following events for a store GUID. |
+| `/events unfollow_all` | Admin | - | Stop following all events. |
+| `/events sync` | Admin | - | Sync followed events into Discord scheduled events. |
+| `/events delete_all` | Admin | - | Cancel bot-created Discord events in the server. |
+| `/events set_premier_channel` | Admin | - | Set the channel where premier event updates are announced. |
+| `/events set_store_channel` | Admin | - | Set the channel where followed store event updates are announced. |
+| `/events set_mode` | Admin | `source`, `mode` | Choose for premier or followed store events whether to create Discord events, post in the channel, or both (default). |
+| `/events remove_channel` | Admin | - | Remove both event update notification channels. |
 
 To find a store's GUID, open the store on [events.pokemon.com/EventLocator](https://events.pokemon.com/EventLocator) and copy the `LocationGuid` value from the page URL. League events are skipped when syncing, and a store's League events are not created in Discord.
 
@@ -204,12 +214,12 @@ The bot now supports multiple tournaments running simultaneously, each with thei
 Organizers use `/organizer` commands to manage tournaments:
 
 ```
-/organizer create  # complete the form
-/organizer list
-/organizer clear_signups  # select a tournament
-/organizer delete   # complete the form
-/organizer close    # select a tournament
-/organizer delete_closed
+/organizer tournament create  # complete the form
+/organizer tournament list
+/organizer tournament clear_signups  # select a tournament
+/organizer tournament delete   # complete the form
+/organizer tournament close    # select a tournament
+/organizer tournament delete_closed
 ```
 
 ### Tournament Storage
@@ -250,7 +260,7 @@ Each signup records:
 - Tournament ID (for tracking which tournament the signup is for)
 - Standard tournament fields (name, Pokemon ID, year of birth, decklist)
 
-Signup listing with `/admin pokemon list_signups` includes tournament_id in the CSV export.
+Signup listing with `/organizer tournament signups` includes tournament_id in the CSV export.
 
 ### Datetime Format
 
@@ -277,7 +287,7 @@ The bot includes scheduled tasks that run automatically.
 | Key | Required | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `app_token` | Yes | string | none | Discord bot token from Discord Developer Portal. |
-| `admin_password` | Yes | string | `abc123` | Password for `/admin maintenance toggle`. |
+| `admin_password` | Yes | string | `abc123` | Password for `/domsbot maintenance toggle`. |
 | `maintenance_mode` | No | boolean | `true` | Whether the bot starts in maintenance mode. |
 
 Config example:
@@ -328,17 +338,17 @@ Each refresh re-downloads every set (one request per set, about 5 minutes in tot
 Common issues and quick fixes:
 
 - Invalid admin password
-  - Verify `admin_password` in `config.json` when using `/admin maintenance toggle`.
+  - Verify `admin_password` in `config.json` when using `/domsbot maintenance toggle`.
 - Tournament output channel is not set for this server
-  - Run `/admin pokemon set_tournament_channel` in the desired channel.
+  - Run `/domsbot set_tournament_channel` in the desired channel.
 - Tournament output channel not found. Please set it again.
   - Channel may have been deleted or permissions changed. Re-run set command.
 - Sign-up sheet is not available. Please try again later.
-  - Run `/admin pokemon update_signup_sheet`.
+  - Run `/domsbot update_signup_sheet`.
 - Legal cards are not loaded. Please try again later.
-  - Run `/admin pokemon refresh_card_data`.
+  - Run `/domsbot refresh_card_data`.
 - No tournaments are open at this moment.
-  - Create tournaments using `/organizer create` with a future expiration date.
+  - Create tournaments using `/organizer tournament create` with a future expiration date.
 - No tournament selected (when dropdown is shown).
   - User must select a tournament from the dropdown menu. Timeout is 30 seconds.
 

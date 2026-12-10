@@ -2,7 +2,13 @@
 
 ## Overview
 
-The tournament system allows server admins to create and manage multiple tournaments simultaneously. Each tournament has a unique name and expiration date, and persists across bot restarts via `data/tournaments.json`.
+The tournament system allows server admins and tournament organizers to create and manage multiple tournaments simultaneously. Each tournament has a unique name and expiration date, and persists across bot restarts via `data/tournaments.json`.
+
+Commands are split by who should use them (see the Role-Based Commands section of the README):
+
+- `/domsbot tournament ...` configures the bot (tournament mode, automatic stores, update posts). It changes how the bot behaves for the whole server, so it is for admins only.
+- `/organizer tournament ...` runs individual tournaments (create, list, close, clear sign-ups, delete). It is separate so organizers can run events without admin rights. Choose who can use it in Discord (Server Settings → Integrations); the bot does not check roles itself.
+- `/signup` is for players.
 
 ## Features
 
@@ -12,12 +18,12 @@ The tournament system allows server admins to create and manage multiple tournam
 - **Tournament Tracking**: Each signup records which tournament it was for
 - **CSV Export**: Export signups with tournament information
 
-## Admin Commands
+## Organizer Commands
 
 ### Create a Tournament
 
 ```
-/organizer create
+/organizer tournament create
 ```
 
 **Parameters:**
@@ -35,7 +41,7 @@ Tournament format: standard
 ### List Tournaments
 
 ```
-/organizer list
+/organizer tournament list
 ```
 
 Shows all tournaments with their status (OPEN/CLOSED), expiration times, and tournament IDs.
@@ -56,7 +62,7 @@ Local Qualifier (ID: `local_qualifier`)
 ### Delete a Tournament
 
 ```
-/organizer delete
+/organizer tournament delete
 ```
 
 **Parameters:**
@@ -154,7 +160,7 @@ Signups are stored in memory by guild ID and include:
 Export current signups as CSV:
 
 ```
-/admin pokemon list_signups
+/organizer tournament signups
 ```
 
 **Example Output:**
@@ -202,7 +208,7 @@ Saturday 10:00 AM - Tournament runs (everyone already checked in)
 Delete closed tournaments to keep the list manageable:
 
 ```
-/organizer delete_closed
+/organizer tournament delete_closed
 ```
 
 This also removes signups associated with the deleted tournaments.
@@ -246,7 +252,7 @@ Example with timezone:
 ### Tournament isn't showing up in the list
 
 **Possible Causes:**
-1. Tournament hasn't been created yet - create it with `/organizer create`
+1. Tournament hasn't been created yet - create it with `/organizer tournament create`
 2. Bot restart cleared tournaments - check `data/tournaments.json` exists
 3. Wrong server context - list shows tournaments for current server only
 
@@ -254,7 +260,7 @@ Example with timezone:
 
 **Possible Causes:**
 1. Dropdown timed out after 30 seconds - have them try again
-2. No tournaments are actually open - check `/organizer list`
+2. No tournaments are actually open - check `/organizer tournament list`
 3. All tournaments are expired - create new ones or extend expiration times
 
 ### Signup doesn't appear in CSV export

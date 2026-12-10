@@ -61,27 +61,26 @@ class EventsBot:
 
     def add_event_commands(self):
         events = self.bot.create_group("events", "Events commands")
-        pokemon = events.create_subgroup("pokemon", "pokemon tcg")
 
-        @pokemon.command(
+        @events.command(
             name="follow_premier",
             description="Follow premier events"
         )
         async def follow_premier_events(ctx):
             await self.follow_premier_events(ctx)  # pragma: no cover
 
-        @pokemon.command(
+        @events.command(
             name="unfollow_premier",
             description="Unfollow premier events"
         )
         async def unfollow_premier_events(ctx):
             await self.unfollow_premier_events(ctx)  # pragma: no cover
 
-        @pokemon.command(description="Unfollow all store events")
+        @events.command(description="Unfollow all store events")
         async def unfollow_all(ctx):
             await self.unfollow_all_events(ctx)  # pragma: no cover
 
-        @pokemon.command(
+        @events.command(
             name="follow_store",
             description="Follow store events"
         )
@@ -95,7 +94,7 @@ class EventsBot:
                 self.logger
             ))
 
-        @pokemon.command(
+        @events.command(
             name="unfollow_store",
             description="Unfollow store events"
         )
@@ -109,32 +108,32 @@ class EventsBot:
                 self.logger
             ))
 
-        @pokemon.command(
+        @events.command(
             name="sync",
             description="Sync events"
         )
         async def sync_events(ctx):
             await self.sync_events(ctx)  # pragma: no cover
 
-        @pokemon.command(description="Cancel all events")
+        @events.command(description="Cancel all events")
         async def delete_all(ctx):
             await self.delete_all_events(ctx)  # pragma: no cover
 
-        @pokemon.command(
+        @events.command(
             name="set_premier_channel",
             description="Set premier event updates channel"
         )
         async def set_premier_channel(ctx):
             await self.set_events_channel(ctx, True)  # pragma: no cover
 
-        @pokemon.command(
+        @events.command(
             name="set_store_channel",
             description="Set store event updates channel"
         )
         async def set_store_channel(ctx):
             await self.set_events_channel(ctx, False)  # pragma: no cover
 
-        @pokemon.command(
+        @events.command(
             name="set_mode",
             description="Choose if events are created, announced or both"
         )
@@ -162,7 +161,7 @@ class EventsBot:
         async def set_mode(ctx, source: str, mode: str):
             await self.set_events_mode(ctx, source, mode)  # pragma: no cover
 
-        @pokemon.command(description="Remove event updates channels")
+        @events.command(description="Remove event updates channels")
         async def remove_channel(ctx):
             await self.remove_events_channel(ctx)  # pragma: no cover
 
@@ -529,7 +528,7 @@ class EventsBot:
         if mode != MODE_EVENTS and channel is None:
             response += (
                 f" No {source} events channel is set yet,"
-                f" use /events pokemon set_{source}_channel."
+                f" use /events set_{source}_channel."
             )
 
         await ctx.respond(response, ephemeral=True)

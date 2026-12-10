@@ -47,9 +47,8 @@ class Bot(
         self.add_commands()
 
     def add_commands(self):
-        self.admin = self.bot.create_group("admin", "Admin commands")
-        self.admin_pokemon = self.admin.create_subgroup(
-            "pokemon", "pokemon tcg"
+        self.domsbot = self.bot.create_group(
+            "domsbot", "Dom's bot admin commands"
         )
         self.add_event_commands()
         self.add_newsfeed_commands()
@@ -58,16 +57,12 @@ class Bot(
         self.add_tournament_commands()
         self.add_admin_commands()
 
-        @self.bot.command(description="Get information about the bot")
+        @self.bot.command(description="Credits for the bot")
         async def about(ctx):
             await ctx.respond(
                 (
-                    "This is a Discord bot built for managing Pokémon "
-                    "TCG events and News.\n\n"
-                    "It can validate decklists, manage tournament sign-ups,"
-                    " and provide news updates from PokéBeach.\n\n"
-                    "Created by Dominic Santos "
-                    "(dominatordom8125 on Discord)"
+                    "DomsBot was created by Dominic Santos "
+                    "(dominatordom8125 on Discord)."
                 ),
                 ephemeral=True
             )  # pragma: no cover
@@ -76,7 +71,10 @@ class Bot(
         async def help(ctx):
             await ctx.respond(
                 (
-                    "Readme available at "
+                    "DomsBot helps with Pokémon TCG events: it validates "
+                    "decklists, manages tournament sign-ups and posts "
+                    "news updates.\n\n"
+                    "Documentation: "
                     "https://github.com/Dominic-Santos/doms_discord_bot"
                 ),
                 ephemeral=True
