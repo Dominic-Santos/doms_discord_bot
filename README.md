@@ -114,42 +114,42 @@ Server Settings → Integrations.
 | `/help` | Everyone | - | Explains what the bot does and links to this documentation. |
 | `/about` | Everyone | - | Shows the bot's credits. |
 
-### Admin - Maintenance
+### Maintenance
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
 | `/domsbot maintenance check` | Admin | - | Check whether maintenance mode is on or off. |
 | `/domsbot maintenance toggle` | Admin | `password` | Toggle maintenance mode. |
 
-### Admin - Remove Bot Data
+### Remove Bot Data
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
 | `/domsbot data remove_everything` | Admin | `password`, `confirm` | Delete this server's tournaments, sign-ups, followed stores, channels, settings and bot-created Discord events, then leave the server. `confirm` must be `REMOVE`. Saved decklists are per user, not per server, so they are kept. |
 
-### Admin - Tournament Setup
+### Tournament Setup
 
 These commands configure how the bot handles tournaments for the server. They
 sit under `/domsbot` because they change bot behavior (sign-ups on/off, which
 stores are scraped, where updates are posted), and only server admins should do
 that.
 
-| Command | Required Role | Parameters | Description |
+| Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
 | `/domsbot tournament set_mode` | Admin | `mode` | `off` (default, sign-ups say the feature is turned off), `manual`, `automatic` or `manual + automatic`. |
 | `/domsbot tournament add_store` | Admin | `guid`, `cutoff` | Automatically create tournaments from a store's events. `cutoff` is when sign-ups close: `event start`, `1 hour before`, `12 hours before` or `the day before`. Challenges and cups require a decklist, other events don't; leagues are skipped. |
 | `/domsbot tournament remove_store` | Admin | `guid` | Stop creating tournaments for a store. |
 | `/domsbot tournament set_updates` | Admin | `updates` | `on`/`off`: post created, canceled and moved tournaments (automatic or organizer-made) in the store events channel (`/events set_store_channel`). Moved or canceled tournaments have their sign-ups cleared. |
-| `/domsbot tournament sync` | Admin | - | Create/update automatic tournaments now (also runs daily at 09:30). |
+| `/domsbot tournament sync` | Admin | - | Sync followed events into Discord scheduled events, then create/update automatic tournaments now (tournaments also sync daily at 09:30). |
 
-### Organizer - Tournament Management
+### Tournament Management
 
 These commands run individual tournaments day to day. They live under
 `/organizer`, separate from `/domsbot`, so tournament organizers can manage
 events without being given admin rights. Choose who can use `/organizer` in
 Discord (Server Settings → Integrations); the bot does not check roles itself.
 
-| Command | Required Role | Parameters | Description |
+| Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
 | `/organizer tournament create` | Organizer | `name`, `expire_datetime`, `format`, `require_decklist` | Open a form to create a new named tournament (needs mode `manual` or `manual + automatic`). `require_decklist` is `yes` or `no`; with `no`, players sign up without a deck. |
 | `/organizer tournament list` | Organizer | - | List all tournaments with their status (OPEN/CLOSED). |
@@ -159,7 +159,7 @@ Discord (Server Settings → Integrations); the bot does not check roles itself.
 | `/organizer tournament close` | Organizer | Select a tournament | Select an open tournament and close only that tournament. |
 | `/organizer tournament delete_closed` | Organizer | - | Delete every tournament whose expiration has passed. |
 
-### Admin - Bot Setup
+### Bot Setup
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |

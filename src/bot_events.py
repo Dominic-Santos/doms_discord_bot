@@ -238,13 +238,18 @@ class EventsBot:
             await ctx.respond(MAINTENANCE_MODE_MESSAGE, ephemeral=True)
             return
 
-        guild_id = str(ctx.guild.id)
-        stores = self.events_following.get(guild_id, [])
-        premier = self.premier_following.get(guild_id, False)
+        await ctx.respond(
+            await self.sync_guild_events(ctx.guild.id), ephemeral=True
+        )
+
+    async def sync_guild_events(self, guild_id) -> str:
+        """Syncs one guild's events, returns the message for the user."""
+        gid = str(guild_id)
+        stores = self.events_following.get(gid, [])
+        premier = self.premier_following.get(gid, False)
 
         if len(stores) == 0 and not premier:
-            await ctx.respond("Nothing to sync", ephemeral=True)
-            return
+            return "Nothing to sync"
 
         events = []
         if premier:
@@ -252,8 +257,7 @@ class EventsBot:
             t.start()
             premier_events, error = t.join()
             if error is not None:
-                await ctx.respond(f"Error fetching premier events: {error}")
-                return
+                return f"Error fetching premier events: {error}"
             events += premier_events
 
         if len(stores) > 0:
@@ -262,19 +266,14 @@ class EventsBot:
             store_events, error = t.join()
 
             if error is not None:
-                await ctx.respond(f"Error fetching store events: {error}")
-                return
+                return f"Error fetching store events: {error}"
 
             for store in stores:
                 for event in store_events[store]:
                     events.append(event)
 
-        await self.update_guild_events(ctx.guild.id, events)
-
-        await ctx.respond(
-            "Events synced successfully!",
-            ephemeral=True
-        )
+        await self.update_guild_events(int(guild_id), events)
+        return "Events synced successfully!"
 
     async def delete_all_events(self, ctx):
         await ctx.defer(ephemeral=True)

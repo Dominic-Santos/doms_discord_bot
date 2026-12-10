@@ -20,7 +20,7 @@ Commands are split by who should use them (see the Role-Based Commands section o
 - **Tournament Tracking**: Each signup records which tournament it was for
 - **Sign-up Listing**: List players per tournament
 
-## Admin Setup
+## Tournament Setup
 
 Sign-ups are off until an admin picks a mode:
 
@@ -46,7 +46,7 @@ Sign-ups are off until an admin picks a mode:
 
 - `add_store` takes a store GUID (see the README for how to find it) and a `cutoff`, which is when sign-ups close: `event start`, `1 hour before`, `12 hours before` or `the day before` (24 hours).
 - Challenges and cups require a decklist; other events don't. Leagues are skipped. The format is standard.
-- Events are scraped daily at 09:30 or on demand with `sync`.
+- Tournaments are synced daily at 09:30. `sync` runs on demand: it first syncs followed events into Discord scheduled events (whatever the mode), then creates or updates tournaments if the mode is automatic.
 - If an event is canceled, its tournament is removed. If it is rescheduled, its sign-ups are cleared and the cutoff is recalculated.
 - With `set_updates` on, created, canceled and moved tournaments are posted in the store events channel (`/events set_store_channel`) whether they are automatic or created and deleted by an organizer, and an hourly check posts a reminder when a tournament has 1 hour or less left.
 
@@ -58,7 +58,7 @@ Sign-ups are off until an admin picks a mode:
 /domsbot tournament update_signup_sheet
 ```
 
-## Organizer Commands
+## Tournament Commands
 
 ### Create a Tournament
 
@@ -68,7 +68,7 @@ Sign-ups are off until an admin picks a mode:
 
 Needs mode `manual` or `manual + automatic`.
 
-**Parameters:**
+**Fields:**
 - `name` (string): Display name for the tournament
 - `expire_datetime` (string): Expiration date/time in ISO format: `YYYY-MM-DD HH:MM:SS`
 - `format` (choice): `standard` or `expanded`
@@ -127,7 +127,7 @@ Select a tournament from the dropdown to clear its sign-ups. Other tournaments a
 /organizer tournament delete
 ```
 
-**Parameters:**
+**Fields:**
 - `tournament_id` (string): The ID of the tournament to delete (shown in list command)
 
 **Example:**

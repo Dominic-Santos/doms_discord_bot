@@ -128,7 +128,15 @@ class TestTournamentModes(unittest.IsolatedAsyncioTestCase):
     async def test_sync_command(self):
         b, ctx = self.b, self.ctx
         await b.sync_tournaments(ctx)
-        assert ctx.last_response == "Automatic tournaments are not enabled."
+        assert ctx.last_response == "Nothing to sync"
+        b.events_following = {"202": ["s1"]}
+        b.update_guild_events = AsyncMock()
+        with patch("src.bot_events.get_store_events") as fetch:
+            fetch.return_value = {"s1": []}
+            await b.sync_tournaments(ctx)
+        assert ctx.last_response == "Events synced successfully!"
+        b.update_guild_events.assert_awaited_once()
+        b.events_following = {}
 
         b.tournament_settings = settings(
             "automatic", stores={"s1": "event start"}
@@ -140,7 +148,7 @@ class TestTournamentModes(unittest.IsolatedAsyncioTestCase):
             fetch.side_effect = None
             fetch.return_value = {}
             await b.sync_tournaments(ctx)
-            assert ctx.last_response == "Tournaments synced!"
+            assert ctx.last_response == "Nothing to sync Tournaments synced!"
 
         b.tournament_settings = settings("automatic")
         assert await b.sync_auto_tournaments() is None

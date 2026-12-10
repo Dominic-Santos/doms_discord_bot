@@ -4,7 +4,7 @@ import discord
 from datetime import datetime, timedelta
 
 from .core import DATA_FOLDER
-from .helpers import CustomThread
+from .helpers import CustomThread, MAINTENANCE_MODE_MESSAGE
 from .pokemon import get_store_events
 
 TOURNAMENT_SETTINGS_FILE = f"{DATA_FOLDER}/tournament_settings.json"
@@ -153,18 +153,19 @@ class TournamentModesBot:
 
     async def sync_tournaments(self, ctx):
         await ctx.defer(ephemeral=True)
-        if self.get_tournament_mode(ctx.guild.id) not in AUTO_MODES:
-            await ctx.respond(
-                "Automatic tournaments are not enabled.", ephemeral=True
-            )
+        if self.maintenance:
+            await ctx.respond(MAINTENANCE_MODE_MESSAGE, ephemeral=True)
             return
 
-        error = await self.sync_auto_tournaments(ctx.guild.id)
-        await ctx.respond(
-            "Tournaments synced!" if error is None
-            else f"Error fetching store events: {error}",
-            ephemeral=True
-        )
+        message = await self.sync_guild_events(ctx.guild.id)
+        if self.get_tournament_mode(ctx.guild.id) in AUTO_MODES:
+            error = await self.sync_auto_tournaments(ctx.guild.id)
+            message += (
+                " Tournaments synced!" if error is None
+                else f" Error fetching tournament events: {error}"
+            )
+
+        await ctx.respond(message, ephemeral=True)
 
     async def post_tournament_update(self, guild_id: str, text: str):
         if not self.guild_settings(guild_id)["updates"]:
