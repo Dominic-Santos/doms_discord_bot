@@ -70,7 +70,7 @@ python main.py
 
 - `/about`
 - `/domsbot maintenance check`
-- `/domsbot set_tournament_channel`
+- `/domsbot tournament set_channel`
 - `/organizer tournament create` then complete the form with the requested values
 
 Commands with fields open a Pycord form after the command is selected. Submit
@@ -100,7 +100,7 @@ Server Settings → Integrations.
 | --- | --- | --- | --- |
 | User | Players | Sign up for tournaments and check whether their decks are valid. | `/deck`, `/signup` |
 | Organizer | Tournament organizers | Create and run tournaments: create, close, list sign-ups, clear and delete. | `/organizer` |
-| Admin | Server admins | Set up the bot: tournament mode, followed stores, channels, newsfeed and maintenance. | `/domsbot`, `/events`, `/newsfeed` |
+| Admin | Server admins | Set up the bot: tournament mode, followed stores, channels, newsfeed and maintenance. | `/domsbot`, `/events` |
 
 `/help` and `/about` are for everyone, whatever their role, so anyone can open the documentation.
 
@@ -119,6 +119,12 @@ Server Settings → Integrations.
 | --- | --- | --- | --- |
 | `/domsbot maintenance check` | Admin | - | Check whether maintenance mode is on or off. |
 | `/domsbot maintenance toggle` | Admin | `password` | Toggle maintenance mode. |
+
+### Admin - Remove Bot Data
+
+| Command | Required Role | Form fields | Description |
+| --- | --- | --- | --- |
+| `/domsbot data remove_everything` | Admin | `password`, `confirm` | Delete this server's tournaments, sign-ups, followed stores, channels, settings and bot-created Discord events, then leave the server. `confirm` must be `REMOVE`. Saved decklists are per user, not per server, so they are kept. |
 
 ### Admin - Tournament Setup
 
@@ -156,11 +162,14 @@ Discord (Server Settings → Integrations); the bot does not check roles itself.
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
-| `/domsbot set_tournament_channel` | Admin | - | Set current channel as tournament output channel. |
-| `/domsbot test_tournament_channel` | Admin | - | Send a test message to the tournament output channel. |
-| `/domsbot refresh_card_data` | Admin | - | Refresh legal cards, set codes and the full card database used for validation. |
-| `/domsbot update_banned_cards` | Admin | - | Refresh banned cards (Limitless `bans:` search) used for validation. |
-| `/domsbot update_signup_sheet` | Admin | - | Refresh tournament sign-up sheet image from the Play! Pokémon deck list PDF. |
+| `/domsbot tournament set_channel` | Admin | - | Set current channel as tournament output channel. |
+| `/domsbot tournament test_channel` | Admin | - | Send a test message to the tournament output channel. |
+| `/domsbot cards update_legal` | Admin | - | Refresh legal cards, set codes and the full card database used for validation. |
+| `/domsbot cards update_banned` | Admin | - | Refresh banned cards (Limitless `bans:` search) used for validation. |
+| `/domsbot tournament update_signup_sheet` | Admin | - | Refresh tournament sign-up sheet image from the Play! Pokémon deck list PDF. |
+| `/domsbot newsfeed set_channel` | Admin | - | Set channel for newsfeed updates. |
+| `/domsbot newsfeed update` | Admin | - | Fetch latest newsfeed posts now. |
+| `/domsbot newsfeed disable` | Admin | - | Disable newsfeed updates for this server. |
 
 ### Events
 
@@ -181,23 +190,16 @@ Discord (Server Settings → Integrations); the bot does not check roles itself.
 To find a store's GUID, open the store on [events.pokemon.com/EventLocator](https://events.pokemon.com/EventLocator) and copy the `LocationGuid` value from the page URL. League events are skipped when syncing, and a store's League events are not created in Discord.
 
 With `set_mode`, an event source set to channel only is announced in its channel without creating a Discord event. It posts "An event was created!" once per event and "An event was canceled!" if an upcoming event disappears. Switching a source to channel only announces all of its current upcoming events once. Messages need the matching channel set with `set_premier_channel` or `set_store_channel`.
-### Newsfeed - Pokemon
+
+### Deck
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
-| `/newsfeed pokemon set_channel` | Admin | - | Set channel for newsfeed updates. |
-| `/newsfeed pokemon update` | Admin | - | Fetch latest newsfeed posts now. |
-| `/newsfeed pokemon disable` | Admin | - | Disable newsfeed updates for this server. |
-
-### Deck - Pokemon
-
-| Command | Required Role | Form fields | Description |
-| --- | --- | --- | --- |
-| `/deck pokemon check_url` | User | `limitless_url` | Open a form to validate a Limitless deck URL. |
-| `/deck pokemon check` | User | - | Select a saved deck to validate. |
-| `/deck pokemon create` | User | `name`, `limitless_url` | Open a form to save a deck and run validation. |
-| `/deck pokemon delete` | User | `name` | Open a form to delete a saved deck. |
-| `/deck pokemon list` | User | - | List saved decks. |
+| `/deck check_url` | User | `limitless_url` | Open a form to validate a Limitless deck URL. |
+| `/deck check` | User | - | Select a saved deck to validate. |
+| `/deck create` | User | `name`, `limitless_url` | Open a form to save a deck and run validation. |
+| `/deck delete` | User | `name` | Open a form to delete a saved deck. |
+| `/deck list` | User | - | List saved decks. |
 
 ### Tournament Signup
 
@@ -216,6 +218,7 @@ Organizers use `/organizer` commands to manage tournaments:
 ```
 /organizer tournament create  # complete the form
 /organizer tournament list
+/organizer tournament signups
 /organizer tournament clear_signups  # select a tournament
 /organizer tournament delete   # complete the form
 /organizer tournament close    # select a tournament
@@ -287,7 +290,7 @@ The bot includes scheduled tasks that run automatically.
 | Key | Required | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `app_token` | Yes | string | none | Discord bot token from Discord Developer Portal. |
-| `admin_password` | Yes | string | `abc123` | Password for `/domsbot maintenance toggle`. |
+| `admin_password` | Yes | string | `abc123` | Password for `/domsbot maintenance toggle` and `/domsbot data remove_everything`. |
 | `maintenance_mode` | No | boolean | `true` | Whether the bot starts in maintenance mode. |
 
 Config example:
@@ -340,13 +343,13 @@ Common issues and quick fixes:
 - Invalid admin password
   - Verify `admin_password` in `config.json` when using `/domsbot maintenance toggle`.
 - Tournament output channel is not set for this server
-  - Run `/domsbot set_tournament_channel` in the desired channel.
+  - Run `/domsbot tournament set_channel` in the desired channel.
 - Tournament output channel not found. Please set it again.
   - Channel may have been deleted or permissions changed. Re-run set command.
 - Sign-up sheet is not available. Please try again later.
-  - Run `/domsbot update_signup_sheet`.
+  - Run `/domsbot tournament update_signup_sheet`.
 - Legal cards are not loaded. Please try again later.
-  - Run `/domsbot refresh_card_data`.
+  - Run `/domsbot cards update_legal`.
 - No tournaments are open at this moment.
   - Create tournaments using `/organizer tournament create` with a future expiration date.
 - No tournament selected (when dropdown is shown).

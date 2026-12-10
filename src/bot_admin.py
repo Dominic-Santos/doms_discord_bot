@@ -72,10 +72,7 @@ class AdminBot:
         maintenance = self.domsbot.create_subgroup(
             "maintenance", "Manage bot maintenance"
         )
-        tournament = self.domsbot.create_subgroup(
-            "tournament", "Manage tournament sign-up windows"
-        )
-        self.add_tournament_mode_commands(tournament)
+        self.add_tournament_mode_commands(self.domsbot_tournament)
         organizer = self.bot.create_group(
             "organizer", "Tournament organizer commands"
         ).create_subgroup("tournament", "Manage tournaments")
@@ -97,7 +94,7 @@ class AdminBot:
                 self.logger
             ))
 
-        @self.domsbot.command(
+        @self.domsbot_data.command(
             name="remove_everything",
             description="Delete ALL bot data and leave this server",
         )

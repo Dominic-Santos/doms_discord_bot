@@ -50,6 +50,18 @@ class Bot(
         self.domsbot = self.bot.create_group(
             "domsbot", "Dom's bot admin commands"
         )
+        self.domsbot_tournament = self.domsbot.create_subgroup(
+            "tournament", "Set up tournament sign-ups"
+        )
+        self.domsbot_newsfeed = self.domsbot.create_subgroup(
+            "newsfeed", "Set up the newsfeed"
+        )
+        self.domsbot_cards = self.domsbot.create_subgroup(
+            "cards", "Manage card legality data"
+        )
+        self.domsbot_data = self.domsbot.create_subgroup(
+            "data", "Manage bot data"
+        )
         self.add_event_commands()
         self.add_newsfeed_commands()
         self.add_legal_cards_commands()

@@ -334,17 +334,22 @@ class TournamentBot:
                 ephemeral=True,
             )
 
-        @self.domsbot.command(description="Update the sign-up sheet")
+        @self.domsbot_tournament.command(
+            name="update_signup_sheet",
+            description="Update the sign-up sheet"
+        )
         async def update_signup_sheet(ctx):
             await self.update_signup_sheet(ctx)  # pragma: no cover
 
-        @self.domsbot.command(
+        @self.domsbot_tournament.command(
+            name="set_channel",
             description="Set the output channel for tournament sign-ups"
         )
         async def set_tournament_channel(ctx):
             await self.set_tournament_channel(ctx)  # pragma: no cover
 
-        @self.domsbot.command(
+        @self.domsbot_tournament.command(
+            name="test_channel",
             description="Test output channel for tournament sign-ups"
         )
         async def test_tournament_channel(ctx):

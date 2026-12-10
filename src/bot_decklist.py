@@ -58,11 +58,8 @@ class DecklistBot:
         decklist = self.bot.create_group(
             "deck", "Manage your decks"
         )
-        pokemon_decklist = decklist.create_subgroup(
-            "pokemon", "Manage Pokémon decklists"
-        )
 
-        @pokemon_decklist.command(
+        @decklist.command(
             description="Check a limitless decklist is legal"
         )
         async def check_url(ctx):  # pragma: no cover
@@ -75,13 +72,13 @@ class DecklistBot:
                 self.logger
             ))
 
-        @pokemon_decklist.command(
+        @decklist.command(
             description="Check a saved deck is legal"
         )
         async def check(ctx):  # pragma: no cover
             await self.decklist_check_select(ctx)
 
-        @pokemon_decklist.command(description="Create a deck")
+        @decklist.command(description="Create a deck")
         async def create(ctx):  # pragma: no cover
             await ctx.send_modal(CommandModal(
                 "Create Deck",
@@ -102,7 +99,7 @@ class DecklistBot:
                 self.logger
             ))
 
-        @pokemon_decklist.command(description="Delete a saved deck")
+        @decklist.command(description="Delete a saved deck")
         async def delete(ctx):  # pragma: no cover
             await ctx.send_modal(CommandModal(
                 "Delete Saved Deck",
@@ -113,7 +110,7 @@ class DecklistBot:
                 self.logger
             ))
 
-        @pokemon_decklist.command(name="list", description="List saved decks")
+        @decklist.command(name="list", description="List saved decks")
         async def list_all(ctx):
             await self.decklist_list(ctx)  # pragma: no cover
 
