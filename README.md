@@ -71,7 +71,7 @@ python main.py
 - `/about`
 - `/admin maintenance check`
 - `/admin pokemon set_tournament_channel`
-- `/admin tournament create` then complete the form with the requested values
+- `/organizer create` then complete the form with the requested values
 
 Commands with fields open a Pycord form after the command is selected. Submit
 the form to run the command; fields are no longer entered inline in the slash
@@ -123,18 +123,24 @@ User command groups:
 | `/admin maintenance check` | Admin | - | Check whether maintenance mode is on or off. |
 | `/admin maintenance toggle` | Admin | `password` | Toggle maintenance mode. |
 
-### Admin - Tournament Management
+### Tournament Management (`/organizer` and `/admin tournament`)
+
+`/organizer` commands are for tournament organizers; set who can use them in Discord (Server Settings → Integrations). `/admin tournament` commands set up the bot.
 
 | Command | Required Role | Parameters | Description |
 | --- | --- | --- | --- |
-| `/admin tournament create` | Admin | `name`, `expire_datetime`, `format` | Open a form to create a new named tournament. |
-| `/admin tournament list` | Admin | - | List all tournaments with their status (OPEN/CLOSED). |
-| `/admin tournament signups` | Admin | - | List every tournament and its players as compact name, ID, and DOB entries. |
-| `/admin tournament clear_signups` | Admin | Select a tournament | Clear sign-ups for one specific tournament while leaving other tournaments alone. |
-| `/admin tournament delete` | Admin | `tournament_id` | Open a form to delete a tournament. |
-| `/admin tournament close` | Admin | Select a tournament | Select an open tournament and close only that tournament. |
-| `/admin tournament delete_closed` | Admin | - | Delete every tournament whose expiration has passed. |
-| `/admin tournament status` | Admin | - | Show tournament status information. |
+| `/organizer create` | Organizer | `name`, `expire_datetime`, `format`, `require_decklist` | Open a form to create a new named tournament (needs mode `manual` or `manual + automatic`). `require_decklist` is `yes` or `no`; with `no`, players sign up without a deck. |
+| `/admin tournament set_mode` | Admin | `mode` | `off` (default, sign-ups say the feature is turned off), `manual`, `automatic` or `manual + automatic`. |
+| `/admin tournament add_store` | Admin | `guid`, `cutoff` | Automatically create tournaments from a store's events. `cutoff` is when sign-ups close: `event start`, `1 hour before`, `12 hours before` or `the day before`. Challenges and cups require a decklist, other events don't; leagues are skipped. |
+| `/admin tournament remove_store` | Admin | `guid` | Stop creating tournaments for a store. |
+| `/admin tournament set_updates` | Admin | `updates` | `on`/`off`: post created, canceled and moved tournaments in the store events channel (`/events pokemon set_store_channel`). Moved or canceled tournaments have their sign-ups cleared. |
+| `/admin tournament sync` | Admin | - | Create/update automatic tournaments now (also runs daily at 09:30). |
+| `/organizer list` | Organizer | - | List all tournaments with their status (OPEN/CLOSED). |
+| `/organizer signups` | Organizer | - | List every tournament and its players as compact name, ID, and DOB entries. |
+| `/organizer clear_signups` | Organizer | Select a tournament | Clear sign-ups for one specific tournament while leaving other tournaments alone. |
+| `/organizer delete` | Organizer | `tournament_id` | Open a form to delete a tournament. |
+| `/organizer close` | Organizer | Select a tournament | Select an open tournament and close only that tournament. |
+| `/organizer delete_closed` | Organizer | - | Delete every tournament whose expiration has passed. |
 
 ### Admin - Pokemon
 
@@ -187,7 +193,7 @@ With `set_mode`, an event source set to channel only is announced in its channel
 
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
-| `/tournament signup` | User | `name`, `pokemon_id`, `year_of_birth`, `limitless_url` | Select an open tournament and a saved deck or enter a Limitless URL. The tournament format is selected automatically. |
+| `/signup` | User | `name`, `pokemon_id`, `year_of_birth`, `limitless_url` | Select an open tournament and a saved deck or enter a Limitless URL. The tournament format is selected automatically. Tournaments that don't require a decklist skip the deck and Limitless URL. Sign-ups reply that the feature is turned off while the tournament mode is `off`. An hourly check posts in the store events channel (when updates are on) once a tournament has 1 hour or less left to sign up. |
 
 ## Tournament Management
 
@@ -195,15 +201,15 @@ The bot now supports multiple tournaments running simultaneously, each with thei
 
 ### Tournament Creation and Management
 
-Admins use `/admin tournament` commands to manage tournaments:
+Organizers use `/organizer` commands to manage tournaments:
 
 ```
-/admin tournament create  # complete the form
-/admin tournament list
-/admin tournament clear_signups  # select a tournament
-/admin tournament delete   # complete the form
-/admin tournament close    # select a tournament
-/admin tournament delete_closed
+/organizer create  # complete the form
+/organizer list
+/organizer clear_signups  # select a tournament
+/organizer delete   # complete the form
+/organizer close    # select a tournament
+/organizer delete_closed
 ```
 
 ### Tournament Storage
@@ -332,7 +338,7 @@ Common issues and quick fixes:
 - Legal cards are not loaded. Please try again later.
   - Run `/admin pokemon refresh_card_data`.
 - No tournaments are open at this moment.
-  - Create tournaments using `/admin tournament create` with a future expiration date.
+  - Create tournaments using `/organizer create` with a future expiration date.
 - No tournament selected (when dropdown is shown).
   - User must select a tournament from the dropdown menu. Timeout is 30 seconds.
 

@@ -11,10 +11,12 @@ from .bot_newsfeed import NewsfeedBot
 from .bot_admin import AdminBot
 from .bot_events import EventsBot
 from .bot_tournament import TournamentBot
+from .bot_tournament_modes import TournamentModesBot
 
 
 class Bot(
-    DecklistBot, LegalCardsBot, NewsfeedBot, AdminBot, EventsBot, TournamentBot
+    DecklistBot, LegalCardsBot, NewsfeedBot, AdminBot, EventsBot,
+    TournamentBot, TournamentModesBot
 ):
     def __init__(
             self, token: str, maintenance_mode: bool, password: str,
@@ -36,6 +38,7 @@ class Bot(
         self.load_tournament_channels()
         self.load_tournaments()
         self.load_tournament_signups()
+        self.load_tournament_settings()
         self.load_newsfeed_channels()
         self.load_events_data()
         self.load_banned_cards()
@@ -91,6 +94,7 @@ class Bot(
         time_refresh_card_data = datetime.time(hour=7, minute=30)
         time_update_signup_sheet = datetime.time(hour=8, minute=30)
         time_update_events = datetime.time(hour=9)
+        time_sync_tournaments = datetime.time(hour=9, minute=30)
         time_update_banned_cards = datetime.time(hour=8)
         interval_update_newsfeed = {"hours": 6}
 
@@ -114,11 +118,21 @@ class Bot(
         async def update_events():
             await self.sync_events_task()  # pragma: no cover
 
+        @tasks.loop(time=time_sync_tournaments)
+        async def sync_tournaments():
+            await self.sync_tournaments_task()  # pragma: no cover
+
+        @tasks.loop(hours=1)
+        async def tournament_reminders():
+            await self.tournament_reminders_task()  # pragma: no cover
+
         refresh_card_data.start()
         update_signup_sheet.start()
         update_newsfeed.start()
         update_events.start()
         update_banned_cards.start()
+        sync_tournaments.start()
+        tournament_reminders.start()
         self.logger.info("Scheduled tasks started.")
 
     def run(self):

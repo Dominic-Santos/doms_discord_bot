@@ -17,7 +17,7 @@ The tournament system allows server admins to create and manage multiple tournam
 ### Create a Tournament
 
 ```
-/admin tournament create
+/organizer create
 ```
 
 **Parameters:**
@@ -35,7 +35,7 @@ Tournament format: standard
 ### List Tournaments
 
 ```
-/admin tournament list
+/organizer list
 ```
 
 Shows all tournaments with their status (OPEN/CLOSED), expiration times, and tournament IDs.
@@ -56,7 +56,7 @@ Local Qualifier (ID: `local_qualifier`)
 ### Delete a Tournament
 
 ```
-/admin tournament delete
+/organizer delete
 ```
 
 **Parameters:**
@@ -67,22 +67,12 @@ Local Qualifier (ID: `local_qualifier`)
 Tournament ID: local_qualifier
 ```
 
-### Tournament Status
-
-```
-/admin tournament status
-```
-
-Shows general tournament status information.
-
 ## User Sign-Up Flow
 
-Users sign up using the tournament commands:
+Users sign up with `/signup` and complete the form:
 
 ```
-/tournament pokemon_standard signup name:"John Doe" pokemon_id:123456789 year_of_birth:1995 deck_name:"MyDeck"
-/tournament pokemon_expanded signup name:"Jane Smith" pokemon_id:987654321 year_of_birth:1998 deck_name:"MyDeck"
-/tournament pokemon_standard signup_url name:"Bob Jones" pokemon_id:555555555 year_of_birth:2000 limitless_url:"https://my.limitlesstcg.com/builder?i=abc123"
+/signup
 ```
 
 ### Tournament Selection Behavior
@@ -212,7 +202,7 @@ Saturday 10:00 AM - Tournament runs (everyone already checked in)
 Delete closed tournaments to keep the list manageable:
 
 ```
-/admin tournament delete_closed
+/organizer delete_closed
 ```
 
 This also removes signups associated with the deleted tournaments.
@@ -256,7 +246,7 @@ Example with timezone:
 ### Tournament isn't showing up in the list
 
 **Possible Causes:**
-1. Tournament hasn't been created yet - create it with `/admin tournament create`
+1. Tournament hasn't been created yet - create it with `/organizer create`
 2. Bot restart cleared tournaments - check `data/tournaments.json` exists
 3. Wrong server context - list shows tournaments for current server only
 
@@ -264,7 +254,7 @@ Example with timezone:
 
 **Possible Causes:**
 1. Dropdown timed out after 30 seconds - have them try again
-2. No tournaments are actually open - check `/admin tournament list`
+2. No tournaments are actually open - check `/organizer list`
 3. All tournaments are expired - create new ones or extend expiration times
 
 ### Signup doesn't appear in CSV export

@@ -9,6 +9,7 @@ from .pokemon import get_decklist_png as get_sign_up_sheet
 
 from .helpers import CustomThread, MAINTENANCE_MODE_MESSAGE
 from .modals import CommandModal
+from .bot_tournament_modes import MODE_OFF, FEATURE_OFF_MESSAGE
 
 OUTPUT_CHANNEL_NOT_SET_ERROR = (
     "Tournament output channel is not set for this server."
@@ -85,6 +86,17 @@ class TournamentSignupView(discord.ui.View):  # pragma: no cover
         self.add_item(select)
 
     async def show_deck_choice(self, interaction, tournament_id):
+        if not self.open_tournaments[tournament_id].get(
+            "require_decklist", True
+        ):
+            await interaction.response.send_modal(
+                self.tournament_bot.create_signup_modal(
+                    tournament_id, require_deck=False
+                )
+            )
+            self.stop()
+            return
+
         saved_decks = self.tournament_bot.user_decklists.get(
             self.user_id, {}
         )
@@ -229,16 +241,28 @@ class TournamentBot:
                 f"Error saving {TOURNAMENT_SIGNUPS_FILE}: {e}"
             )
 
+    def get_guild_tournaments(self, guild_id=None) -> dict:
+        # tournaments created before servers were tracked belong to everyone
+        if guild_id is None:
+            return self.tournaments
+        return {
+            tid: t for tid, t in self.tournaments.items()
+            if t.get("guild_id") in (None, str(guild_id))
+        }
+
     def get_open_tournaments(
         self,
         now: Optional[datetime] = None,
+        guild_id=None,
     ) -> dict:
         """Get all tournaments that are currently open."""
         if now is None:
             now = datetime.now()
 
         open_tournaments = {}
-        for tournament_id, tournament_data in self.tournaments.items():
+        for tournament_id, tournament_data in self.get_guild_tournaments(
+            guild_id
+        ).items():
             try:
                 expire_datetime = datetime.fromisoformat(
                     tournament_data.get("expires_at", "")
@@ -284,13 +308,15 @@ class TournamentBot:
             return None
 
     def add_tournament_commands(self):  # pragma: no cover
-        tournament = self.bot.create_group(
-            "tournament", "Manage tournament sign-ups"
-        )
-
-        @tournament.command(description="Sign up for a tournament")
+        @self.bot.command(description="Sign up for a tournament")
         async def signup(ctx):  # pragma: no cover
-            open_tournaments = self.get_open_tournaments()
+            if self.get_tournament_mode(ctx.guild.id) == MODE_OFF:
+                await ctx.respond(FEATURE_OFF_MESSAGE, ephemeral=True)
+                return
+
+            open_tournaments = self.get_open_tournaments(
+                guild_id=ctx.guild.id
+            )
             if not open_tournaments:
                 await ctx.respond(
                     "No tournaments are open at this moment.",
@@ -430,31 +456,68 @@ class TournamentBot:
         self.tournament_signups[guild_key].append(updated_signup)
         self.save_tournament_signups()
 
-    def create_signup_modal(self, tournament_id, deck_url=None):
+    def create_signup_modal(
+        self, tournament_id, deck_url=None, require_deck=True
+    ):
+        fields = [
+            ("name", "Full name", "Ash Ketchum", str),
+            ("pokemon_id", "Pokemon ID", "123456", int),
+            ("year_of_birth", "Year of birth", "1990", int),
+        ]
+        if require_deck:
+            fields.append((
+                "limitless_url",
+                "Limitless deck URL",
+                "https://limitlesstcg.com/...",
+                str,
+                deck_url,
+            ))
         return CommandModal(
             "Tournament Sign-up",
-            [
-                ("name", "Full name", "Ash Ketchum", str),
-                ("pokemon_id", "Pokemon ID", "123456", int),
-                ("year_of_birth", "Year of birth", "1990", int),
-                (
-                    "limitless_url",
-                    "Limitless deck URL",
-                    "https://limitlesstcg.com/...",
-                    str,
-                    deck_url,
-                ),
-            ],
+            fields,
             lambda modal_ctx, values: self.tournament_signup_url(
                 modal_ctx,
                 values["name"],
                 values["pokemon_id"],
                 values["year_of_birth"],
-                values["limitless_url"],
+                values.get("limitless_url"),
                 tournament_id,
             ),
             self.logger,
         )
+
+    async def tournament_signup_no_deck(
+        self,
+        ctx,
+        full_name: str,
+        pokemon_id: int,
+        year_of_birth: int,
+        format: str,
+        tournament_id: str,
+    ):
+        channel, error = self.get_tournament_channel(str(ctx.guild.id))
+        if channel is None:
+            await ctx.respond(error, ephemeral=True)
+            return
+
+        tournament_name = self.tournaments[tournament_id].get(
+            "name", tournament_id
+        )
+        await channel.send(
+            f"New tournament signup:\n- Format: {format}\n"
+            f"- Name: {full_name} ({ctx.author.mention})\n"
+            f"- Pokémon ID: {pokemon_id}\n"
+            f"- Year of Birth: {year_of_birth}\n"
+            f"- Tournament: {tournament_name}"
+        )
+        self.record_tournament_signup(
+            ctx.guild.id, ctx.author.id, full_name, pokemon_id,
+            year_of_birth, None, format, tournament_id
+        )
+        await ctx.respond(
+            "Tournament signup has been processed!", ephemeral=True
+        )
+        self.log_signup("completed", ctx, full_name, pokemon_id, tournament_id)
 
     def get_tournament_channel(self, guild_id: str) -> tuple[
         Optional[discord.TextChannel], str
@@ -530,8 +593,12 @@ class TournamentBot:
             await ctx.respond(MAINTENANCE_MODE_MESSAGE, ephemeral=True)
             return
 
+        if self.get_tournament_mode(ctx.guild.id) == MODE_OFF:
+            await ctx.respond(FEATURE_OFF_MESSAGE, ephemeral=True)
+            return
+
         # Check if tournament_id is provided, otherwise get open tournaments
-        open_tournaments = self.get_open_tournaments()
+        open_tournaments = self.get_open_tournaments(guild_id=ctx.guild.id)
         if not open_tournaments:
             await ctx.respond(
                 "No tournaments are open at this moment.",
@@ -563,6 +630,13 @@ class TournamentBot:
         tournament_data = self.tournaments.get(tournament_id, {})
         format = tournament_data.get("format", "standard")
         self.log_signup("attempt", ctx, full_name, pokemon_id, tournament_id)
+
+        if not tournament_data.get("require_decklist", True):
+            await self.tournament_signup_no_deck(
+                ctx, full_name, pokemon_id, year_of_birth, format,
+                tournament_id
+            )
+            return
 
         deck_data = self.user_decklists.get(user_id, {}).get(deck_name, None)
         if deck_data is None:
@@ -714,8 +788,12 @@ class TournamentBot:
             await ctx.respond(MAINTENANCE_MODE_MESSAGE, ephemeral=True)
             return
 
+        if self.get_tournament_mode(ctx.guild.id) == MODE_OFF:
+            await ctx.respond(FEATURE_OFF_MESSAGE, ephemeral=True)
+            return
+
         # Check if tournament_id is provided, otherwise get open tournaments
-        open_tournaments = self.get_open_tournaments()
+        open_tournaments = self.get_open_tournaments(guild_id=ctx.guild.id)
         if not open_tournaments:
             await ctx.respond(
                 "No tournaments are open at this moment.",
@@ -747,6 +825,13 @@ class TournamentBot:
         tournament_data = self.tournaments.get(tournament_id, {})
         format = tournament_data.get("format", "standard")
         self.log_signup("attempt", ctx, full_name, pokemon_id, tournament_id)
+
+        if not tournament_data.get("require_decklist", True):
+            await self.tournament_signup_no_deck(
+                ctx, full_name, pokemon_id, year_of_birth, format,
+                tournament_id
+            )
+            return
 
         if not self.legal_cards:
             await ctx.respond(

@@ -2,6 +2,9 @@ from datetime import datetime, timedelta
 import discord
 
 from .modals import CommandModal, ModalInteractionContext, choice_converter
+from .bot_tournament_modes import (
+    MODE_OFF, MANUAL_MODES, FEATURE_OFF_MESSAGE
+)
 
 
 class TournamentCloseSelectView(discord.ui.View):  # pragma: no cover
@@ -72,6 +75,8 @@ class AdminBot:
         tournament = self.admin.create_subgroup(
             "tournament", "Manage tournament sign-up windows"
         )
+        self.add_tournament_mode_commands(tournament)
+        organizer = self.bot.create_group("organizer", "Manage tournaments")
 
         @maintenance.command(
             description="Check if the bot is in maintenance mode"
@@ -90,7 +95,24 @@ class AdminBot:
                 self.logger
             ))
 
-        @tournament.command(
+        @self.admin.command(
+            name="remove_everything",
+            description="Delete ALL bot data and leave this server",
+        )
+        async def remove_everything(ctx):  # pragma: no cover
+            await ctx.send_modal(CommandModal(
+                "Remove Everything",
+                [
+                    ("password", "Bot admin password", "Password", str),
+                    ("confirm", "Type REMOVE to confirm", "REMOVE", str),
+                ],
+                lambda modal_ctx, values: self.remove_everything(
+                    modal_ctx, values["password"], values["confirm"]
+                ),
+                self.logger
+            ))
+
+        @organizer.command(
             description="Create a new tournament"
         )
         async def create(ctx):  # pragma: no cover
@@ -110,31 +132,38 @@ class AdminBot:
                         "standard or expanded",
                         choice_converter("standard", "expanded")
                     ),
+                    (
+                        "require_decklist",
+                        "Require decklist submission",
+                        "yes or no",
+                        choice_converter("yes", "no")
+                    ),
                 ],
                 lambda modal_ctx, values: self.create_tournament(
                     modal_ctx,
                     values["name"],
                     values["expire_datetime"],
                     values["format"],
+                    values["require_decklist"] == "yes",
                 ),
                 self.logger
             ))
 
-        @tournament.command(
+        @organizer.command(
             name="list",
             description="List all tournaments"
         )
         async def list_tournaments_command(ctx):
             await self.list_tournaments(ctx)  # pragma: no cover
 
-        @tournament.command(
+        @organizer.command(
             name="signups",
             description="List tournament sign-ups by tournament",
         )
         async def signups(ctx):  # pragma: no cover
             await self.export_tournament_signups(ctx)
 
-        @tournament.command(
+        @organizer.command(
             description="Delete a tournament"
         )
         async def delete(ctx):  # pragma: no cover
@@ -150,15 +179,11 @@ class AdminBot:
                 self.logger
             ))
 
-        @tournament.command(
-            description="Check current tournament sign-up expiration"
-        )
-        async def status(ctx):
-            await self.tournament_status(ctx)  # pragma: no cover
-
-        @tournament.command(description="Close a tournament")
+        @organizer.command(description="Close a tournament")
         async def close(ctx):  # pragma: no cover
-            open_tournaments = self.get_open_tournaments()
+            open_tournaments = self.get_open_tournaments(
+                guild_id=ctx.guild.id
+            )
             if not open_tournaments:
                 await ctx.respond(
                     "No open tournaments to close.",
@@ -172,17 +197,18 @@ class AdminBot:
                 ephemeral=True,
             )
 
-        @tournament.command(
+        @organizer.command(
             description="Delete all closed tournaments"
         )
         async def delete_closed(ctx):  # pragma: no cover
             await self.delete_closed_tournaments(ctx)
 
-        @tournament.command(
+        @organizer.command(
             description="Clear tournament sign-ups for a specific tournament"
         )
         async def clear_signups(ctx):  # pragma: no cover
-            if not self.tournaments:
+            guild_tournaments = self.get_guild_tournaments(ctx.guild.id)
+            if not guild_tournaments:
                 await ctx.respond(
                     "No tournaments created yet.",
                     ephemeral=True,
@@ -191,7 +217,9 @@ class AdminBot:
 
             await ctx.respond(
                 "Select a tournament to clear sign-ups for:",
-                view=TournamentClearSignupsSelectView(self, self.tournaments),
+                view=TournamentClearSignupsSelectView(
+                    self, guild_tournaments
+                ),
                 ephemeral=True,
             )
 
@@ -212,6 +240,53 @@ class AdminBot:
 
         status = "on" if self.maintenance else "off"
         await ctx.respond(f"Maintenance mode: {status}", ephemeral=True)
+
+    async def remove_everything(self, ctx, password: str, confirm: str):
+        await ctx.defer(ephemeral=True)
+
+        if password != self.password:
+            await ctx.respond("Invalid admin password", ephemeral=True)
+            return
+        if confirm.strip() != "REMOVE":
+            await ctx.respond(
+                "Confirmation failed, nothing was removed.", ephemeral=True
+            )
+            return
+
+        guild_id = str(ctx.guild.id)
+        # legacy tournaments have no server, so they are removed as well
+        self.tournaments = {
+            tid: t for tid, t in self.tournaments.items()
+            if t.get("guild_id") not in (None, guild_id)
+        }
+        for data in (
+            self.tournament_settings,
+            self.tournament_signups, self.tournament_channels,
+            self.newsfeed_channels, self.events_following,
+            self.premier_following, self.event_channels,
+            self.premier_event_ids, self.event_modes, self.announced_events,
+        ):
+            data.pop(guild_id, None)
+        self.tournament_signup_expires_at = None
+
+        self.save_tournaments()
+        self.save_tournament_settings()
+        self.save_tournament_signups()
+        self.save_tournament_channels()
+        self.save_newsfeed_channels()
+        self.save_events_data()
+
+        for event in await ctx.guild.fetch_scheduled_events():
+            if event.creator_id == self.bot.user.id:
+                try:
+                    await event.delete()
+                except discord.HTTPException as e:
+                    self.logger.warning(f"Could not delete event: {e}")
+
+        await ctx.respond(
+            "All bot data removed. Leaving this server.", ephemeral=True
+        )
+        await ctx.guild.leave()
 
     async def open_tournament_signups(
         self,
@@ -245,39 +320,6 @@ class AdminBot:
             ),
             ephemeral=True
         )
-
-    async def tournament_status(self, ctx):
-        await ctx.defer(ephemeral=True)
-
-        if not self.tournaments:
-            await ctx.respond(
-                "No tournaments created yet.",
-                ephemeral=True
-            )
-            return
-
-        tournament_list = "**Tournament Status:**\n"
-        now = datetime.now()
-        
-        for tournament_id, tournament_data in self.tournaments.items():
-            name = tournament_data.get("name", tournament_id)
-            expires_at = tournament_data.get("expires_at", "Unknown")
-            
-            try:
-                expire_datetime = datetime.fromisoformat(expires_at)
-                status = "OPEN" if now <= expire_datetime else "CLOSED"
-            except ValueError:
-                status = "INVALID"
-            
-            tournament_format = tournament_data.get("format", "Unknown")
-            tournament_list += (
-                f"\n**{name}** (ID: `{tournament_id}`)"
-                f"  Format: {tournament_format}\n"
-                f"  Status: {status}\n"
-                f"  Expires: {expires_at}\n"
-            )
-
-        await ctx.respond(tournament_list, ephemeral=True)
 
     async def close_tournament_signups(self, ctx):
         await ctx.defer(ephemeral=True)
@@ -315,8 +357,18 @@ class AdminBot:
         name: str,
         expire_datetime: str,
         format: str,
+        require_decklist: bool = True,
     ):
         await ctx.defer(ephemeral=True)
+
+        mode = self.get_tournament_mode(ctx.guild.id)
+        if mode not in MANUAL_MODES:
+            await ctx.respond(
+                FEATURE_OFF_MESSAGE if mode == MODE_OFF
+                else "Manual tournaments are disabled in automatic mode.",
+                ephemeral=True
+            )
+            return
 
         try:
             expire = datetime.fromisoformat(expire_datetime.strip())
@@ -344,7 +396,11 @@ class AdminBot:
             "name": name,
             "format": format,
             "expires_at": expire.isoformat(sep=" ", timespec="seconds"),
-            "created_at": datetime.now().isoformat(sep=" ", timespec="seconds")
+            "created_at": datetime.now().isoformat(sep=" ", timespec="seconds"),
+            "guild_id": str(ctx.guild.id),
+            "source": "manual",
+            "require_decklist": require_decklist,
+            "reminded": False,
         }
         
         self.save_tournaments()
@@ -361,7 +417,8 @@ class AdminBot:
     async def list_tournaments(self, ctx):
         await ctx.defer(ephemeral=True)
 
-        if not self.tournaments:
+        guild_tournaments = self.get_guild_tournaments(ctx.guild.id)
+        if not guild_tournaments:
             await ctx.respond(
                 "No tournaments created yet.",
                 ephemeral=True
@@ -371,7 +428,7 @@ class AdminBot:
         tournament_list = "**Tournaments:**\n"
         now = datetime.now()
         
-        for tournament_id, tournament_data in self.tournaments.items():
+        for tournament_id, tournament_data in guild_tournaments.items():
             name = tournament_data.get("name", tournament_id)
             expires_at = tournament_data.get("expires_at", "Unknown")
             tournament_format = tournament_data.get("format", "Unknown")
@@ -444,7 +501,9 @@ class AdminBot:
 
         now = datetime.now()
         closed_ids = []
-        for tournament_id, tournament_data in self.tournaments.items():
+        for tournament_id, tournament_data in self.get_guild_tournaments(
+            ctx.guild.id
+        ).items():
             try:
                 expires_at = datetime.fromisoformat(
                     tournament_data.get("expires_at", "")

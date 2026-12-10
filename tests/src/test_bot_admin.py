@@ -1,6 +1,7 @@
 import unittest
+import discord
 from datetime import datetime, timedelta
-from unittest.mock import patch, MagicMock, mock_open
+from unittest.mock import patch, MagicMock, AsyncMock, mock_open
 from src.bot import Bot
 
 
@@ -23,8 +24,46 @@ class TestBotAdmin(unittest.IsolatedAsyncioTestCase):
         file_patch.start()
         self.addCleanup(file_patch.stop)
 
+    async def test_remove_everything(self):
+        b = Bot("faketoken", False, "123")
+        ctx = MockCtx()
+        b.bot = MagicMock()
+        b.bot.user.id = 1
+        mine = MagicMock(creator_id=1, delete=AsyncMock())
+        other = MagicMock(creator_id=2, delete=AsyncMock())
+        failing = MagicMock(
+            creator_id=1,
+            delete=AsyncMock(side_effect=discord.HTTPException(
+                MagicMock(status=400), "active"
+            )),
+        )
+        ctx.guild.leave = AsyncMock()
+        ctx.guild.fetch_scheduled_events = AsyncMock(
+            return_value=[failing, mine, other]
+        )
+        b.tournaments["a"] = {}
+        b.user_decklists["1"] = {"deck": {}}
+        b.newsfeed_channels["202"] = {"channel_id": 1}
+        b.event_channels["202"] = {}
+        b.events_following["202"] = ["x"]
+
+        await b.remove_everything(ctx, "bad", "REMOVE")
+        assert ctx.last_response == "Invalid admin password"
+        await b.remove_everything(ctx, "123", "nope")
+        assert b.tournaments and not ctx.guild.leave.called
+
+        await b.remove_everything(ctx, "123", "REMOVE")
+        assert not b.tournaments and b.user_decklists
+        assert "202" not in b.newsfeed_channels
+        assert "202" not in b.event_channels
+        assert "202" not in b.events_following
+        ctx.guild.leave.assert_awaited_once()
+        mine.delete.assert_awaited_once()
+        other.delete.assert_not_called()
+
     async def test_tournament_admin_crud_and_signup_cleanup(self):
         b = Bot("faketoken", False, "123")
+        b.tournament_settings = {"202": {"mode": "manual"}}
         ctx = MockCtx()
 
         await b.create_tournament(ctx, "League Cup", "not-a-date", "standard")
@@ -59,10 +98,11 @@ class TestBotAdmin(unittest.IsolatedAsyncioTestCase):
 
     async def test_tournament_admin_error_branches(self):
         b = Bot("faketoken", False, "123")
+        b.tournament_settings = {"202": {"mode": "manual"}}
         ctx = MockCtx()
         b.tournaments = {"invalid": {"expires_at": "bad"}}
 
-        await b.tournament_status(ctx)
+        await b.list_tournaments(ctx)
         assert "INVALID" in ctx.last_response
         await b.create_tournament(
             ctx, "Name", "2099-01-01", "standard"
@@ -153,19 +193,19 @@ class TestBotAdmin(unittest.IsolatedAsyncioTestCase):
         )
 
         b.tournament_signup_expires_at = None
-        await b.tournament_status(mock_ctx)
+        await b.list_tournaments(mock_ctx)
         assert mock_ctx.last_response == (
             "No tournaments created yet."
         )
 
-        # Create a tournament and check status
+        # Create a tournament and list it
         b.tournaments["test"] = {
             "name": "Test Tournament",
             "format": "standard",
             "expires_at": "2026-05-21 18:30:00",
             "created_at": "2026-05-20 00:00:00"
         }
-        await b.tournament_status(mock_ctx)
+        await b.list_tournaments(mock_ctx)
         assert "Test Tournament" in mock_ctx.last_response
         assert "2026-05-21 18:30:00" in mock_ctx.last_response
 

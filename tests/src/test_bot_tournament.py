@@ -165,6 +165,7 @@ class TestBotTournament(unittest.IsolatedAsyncioTestCase):
 
     async def test_tournament_selection_and_signup_error_branches(self):
         b = Bot("faketoken", False, "123")
+        b.tournament_settings = {"202": {"mode": "manual"}}
         ctx = MockCtx()
         open_tournaments = {
             "one": create_tournament(),
@@ -232,6 +233,7 @@ class TestBotTournament(unittest.IsolatedAsyncioTestCase):
         mock_dl_json.load.side_effect = Exception("failed")
 
         b = Bot("faketoken", False, "123")
+        b.tournament_settings = {"202": {"mode": "manual"}}
         # Create an open tournament instead of using tournament_signup_expires_at
         b.tournaments["test_tournament"] = create_tournament()
 
@@ -521,6 +523,7 @@ class TestBotTournament(unittest.IsolatedAsyncioTestCase):
         mock_logger_instance = mock_logger.return_value
 
         b = Bot("faketoken", True, "123")
+        b.tournament_settings = {"202": {"mode": "manual"}}
 
         mock_ctx = MockCtx()
 
@@ -583,6 +586,7 @@ class TestBotTournament(unittest.IsolatedAsyncioTestCase):
 
         mock_ctx = MockCtx()
         b = Bot("faketoken", False, "123")
+        b.tournament_settings = {"202": {"mode": "manual"}}
         # Create an open tournament
         b.tournaments["test_tournament"] = create_tournament()
 

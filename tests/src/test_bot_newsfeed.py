@@ -148,6 +148,14 @@ class TestBotNewsfeed(unittest.IsolatedAsyncioTestCase):
         assert mock_ctx.last_response == "nothing"
         assert b.newsfeed_channels["1234"]["latest_post"] == p3
 
+        # a new channel with only unknown-source posts just remembers the first
+        b.newsfeed_channels = {"1234": {"channel_id": "2345"}}
+        mock_newsfeed.return_value = ["https://old-source/post"]
+        await b.do_get_newsfeed()
+        assert b.newsfeed_channels["1234"]["latest_post"] == (
+            "https://old-source/post"
+        )
+
     @patch("src.bot.create_logger")
     @patch("src.bot.discord")
     @patch("builtins.open")
