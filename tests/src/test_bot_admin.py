@@ -63,7 +63,9 @@ class TestBotAdmin(unittest.IsolatedAsyncioTestCase):
 
     async def test_tournament_admin_crud_and_signup_cleanup(self):
         b = Bot("faketoken", False, "123")
-        b.tournament_settings = {"202": {"mode": "manual"}}
+        b.tournament_settings = {
+            "202": {"mode": "manual", "updates": False, "stores": {}}
+        }
         ctx = MockCtx()
 
         await b.create_tournament(ctx, "League Cup", "not-a-date", "standard")
@@ -86,8 +88,18 @@ class TestBotAdmin(unittest.IsolatedAsyncioTestCase):
 
         await b.delete_tournament(ctx, "missing")
         assert "not found" in ctx.last_response
+        b.post_tournament_update = AsyncMock()
+        b.tournament_signups[str(ctx.guild.id)] = [
+            {"tournament_id": "league_cup_1"}
+        ]
         await b.delete_tournament(ctx, "league_cup_1")
         assert "deleted" in ctx.last_response
+        assert b.tournament_signups[str(ctx.guild.id)] == []
+        assert "canceled" in b.post_tournament_update.await_args.args[1]
+        await b.create_tournament(
+            ctx, "New Cup", "2099-05-21 18:30:00", "standard"
+        )
+        assert "created" in b.post_tournament_update.await_args.args[1]
 
         b.tournament_signups[str(ctx.guild.id)] = [
             {"tournament_id": "league_cup"},
@@ -98,7 +110,9 @@ class TestBotAdmin(unittest.IsolatedAsyncioTestCase):
 
     async def test_tournament_admin_error_branches(self):
         b = Bot("faketoken", False, "123")
-        b.tournament_settings = {"202": {"mode": "manual"}}
+        b.tournament_settings = {
+            "202": {"mode": "manual", "updates": False, "stores": {}}
+        }
         ctx = MockCtx()
         b.tournaments = {"invalid": {"expires_at": "bad"}}
 

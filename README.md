@@ -99,7 +99,7 @@ Server Settings → Integrations.
 
 | Role | Who | What they do | Command groups |
 | --- | --- | --- | --- |
-| User | Players | Sign up for tournaments and check whether their decks are valid. | `/deck`, `/signup` |
+| User | Players | Sign up for tournaments, withdraw, and check whether their decks are valid. | `/deck`, `/signup`, `/withdraw` |
 | Organizer | Tournament organizers | Create and run tournaments: create, close, list sign-ups, clear and delete. | `/organizer` |
 | Admin | Server admins | Set up the bot: tournament mode, followed stores, channels, newsfeed and maintenance. | `/domsbot`, `/events` |
 
@@ -139,7 +139,7 @@ that.
 | `/domsbot tournament set_mode` | Admin | `mode` | `off` (default, sign-ups say the feature is turned off), `manual`, `automatic` or `manual + automatic`. |
 | `/domsbot tournament add_store` | Admin | `guid`, `cutoff` | Automatically create tournaments from a store's events. `cutoff` is when sign-ups close: `event start`, `1 hour before`, `12 hours before` or `the day before`. Challenges and cups require a decklist, other events don't; leagues are skipped. |
 | `/domsbot tournament remove_store` | Admin | `guid` | Stop creating tournaments for a store. |
-| `/domsbot tournament set_updates` | Admin | `updates` | `on`/`off`: post created, canceled and moved tournaments in the store events channel (`/events set_store_channel`). Moved or canceled tournaments have their sign-ups cleared. |
+| `/domsbot tournament set_updates` | Admin | `updates` | `on`/`off`: post created, canceled and moved tournaments (automatic or organizer-made) in the store events channel (`/events set_store_channel`). Moved or canceled tournaments have their sign-ups cleared. |
 | `/domsbot tournament sync` | Admin | - | Create/update automatic tournaments now (also runs daily at 09:30). |
 
 ### Organizer - Tournament Management
@@ -155,7 +155,7 @@ Discord (Server Settings → Integrations); the bot does not check roles itself.
 | `/organizer tournament list` | Organizer | - | List all tournaments with their status (OPEN/CLOSED). |
 | `/organizer tournament signups` | Organizer | - | List every tournament and its players as compact name, ID, and DOB entries. |
 | `/organizer tournament clear_signups` | Organizer | Select a tournament | Clear sign-ups for one specific tournament while leaving other tournaments alone. |
-| `/organizer tournament delete` | Organizer | `tournament_id` | Open a form to delete a tournament. |
+| `/organizer tournament delete` | Organizer | `tournament_id` | Open a form to delete a tournament and its sign-ups. Posts a canceled update when updates are on. |
 | `/organizer tournament close` | Organizer | Select a tournament | Select an open tournament and close only that tournament. |
 | `/organizer tournament delete_closed` | Organizer | - | Delete every tournament whose expiration has passed. |
 
@@ -207,6 +207,7 @@ With `set_mode`, an event source set to channel only is announced in its channel
 | Command | Required Role | Form fields | Description |
 | --- | --- | --- | --- |
 | `/signup` | User | `name`, `pokemon_id`, `year_of_birth`, `limitless_url` | Select an open tournament and a saved deck or enter a Limitless URL. The tournament format is selected automatically. Tournaments that don't require a decklist skip the deck and Limitless URL. Sign-ups reply that the feature is turned off while the tournament mode is `off`. An hourly check posts in the store events channel (when updates are on) once a tournament has 1 hour or less left to sign up. |
+| `/withdraw` | User | Select a sign-up | Remove one of your own sign-ups from a tournament that is still open. |
 
 ## Tournament Management
 

@@ -8,7 +8,7 @@ from .core import fill_sheet, DATA_FOLDER
 from .pokemon import get_decklist_png as get_sign_up_sheet
 
 from .helpers import CustomThread, MAINTENANCE_MODE_MESSAGE
-from .modals import CommandModal
+from .modals import CommandModal, ModalInteractionContext
 from .bot_tournament_modes import MODE_OFF, FEATURE_OFF_MESSAGE
 
 OUTPUT_CHANNEL_NOT_SET_ERROR = (
@@ -117,6 +117,35 @@ class TournamentSignupView(discord.ui.View):  # pragma: no cover
             view=view,
         )
         self.stop()
+
+
+class WithdrawView(discord.ui.View):  # pragma: no cover
+    def __init__(self, tournament_bot, signups):
+        super().__init__(timeout=120)
+        options = [
+            discord.SelectOption(
+                label=f"{signup.get('full_name')} - "
+                      f"{tournament_bot.tournaments[signup['tournament_id']].get('name')}"[:100],
+                value=f"{signup['tournament_id']}|{signup.get('pokemon_id')}",
+            )
+            for signup in signups[:25]
+        ]
+        select = discord.ui.Select(
+            placeholder="Select the sign-up to withdraw",
+            options=options,
+        )
+
+        async def select_callback(interaction):
+            tournament_id, pokemon_id = select.values[0].rsplit("|", 1)
+            await tournament_bot.withdraw_signup(
+                ModalInteractionContext(interaction),
+                tournament_id,
+                pokemon_id,
+            )
+            self.stop()
+
+        select.callback = select_callback
+        self.add_item(select)
 
 
 class SavedDeckSelectView(discord.ui.View):  # pragma: no cover
@@ -334,6 +363,21 @@ class TournamentBot:
                 ephemeral=True,
             )
 
+        @self.bot.command(description="Withdraw from a tournament")
+        async def withdraw(ctx):  # pragma: no cover
+            signups = self.get_user_signups(ctx.guild.id, ctx.author.id)
+            if not signups:
+                await ctx.respond(
+                    "You have no open sign-ups to withdraw.", ephemeral=True
+                )
+                return
+
+            await ctx.respond(
+                "Select the sign-up to withdraw:",
+                view=WithdrawView(self, signups),
+                ephemeral=True,
+            )
+
         @self.domsbot_tournament.command(
             name="update_signup_sheet",
             description="Update the sign-up sheet"
@@ -423,6 +467,40 @@ class TournamentBot:
             formatted_output,
             ephemeral=True,
         )
+
+    def get_user_signups(self, guild_id, user_id) -> list:
+        open_ids = self.get_open_tournaments(guild_id=guild_id)
+        return [
+            signup for signup in self.tournament_signups.get(str(guild_id), [])
+            if signup.get("discord_user_id") == str(user_id)
+            and signup.get("tournament_id") in open_ids
+        ]
+
+    async def withdraw_signup(self, ctx, tournament_id: str, pokemon_id):
+        await ctx.defer(ephemeral=True)
+        guild_key = str(ctx.guild.id)
+        signups = self.tournament_signups.get(guild_key, [])
+        remaining = [
+            s for s in signups
+            if not (
+                s.get("discord_user_id") == str(ctx.author.id)
+                and s.get("tournament_id") == tournament_id
+                and str(s.get("pokemon_id")) == str(pokemon_id)
+            )
+        ]
+        still_open = tournament_id in self.get_open_tournaments(
+            guild_id=ctx.guild.id
+        )
+        if len(remaining) == len(signups) or not still_open:
+            await ctx.respond(
+                "Sign-up not found, or its tournament is already closed.",
+                ephemeral=True,
+            )
+            return
+
+        self.tournament_signups[guild_key] = remaining
+        self.save_tournament_signups()
+        await ctx.respond("You have been withdrawn.", ephemeral=True)
 
     def record_tournament_signup(
         self,

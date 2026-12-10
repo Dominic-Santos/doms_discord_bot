@@ -806,3 +806,34 @@ class TestBotTournament(unittest.IsolatedAsyncioTestCase):
         is_open, message = b.get_tournament_signup_status()
         assert is_open is False
         assert message == "no tournaments are being held at this moment"
+
+    async def test_withdraw_signup(self):
+        b = Bot("faketoken", False, "123")
+        ctx = MockCtx()
+        guild_key = str(ctx.guild.id)
+        b.tournaments = {
+            "open": create_tournament(2),
+            "closed": create_closed_tournament(-1),
+        }
+        b.tournament_signups = {guild_key: [
+            {"tournament_id": "open", "pokemon_id": 1,
+             "discord_user_id": "303"},
+            {"tournament_id": "open", "pokemon_id": 2,
+             "discord_user_id": "999"},
+            {"tournament_id": "closed", "pokemon_id": 1,
+             "discord_user_id": "303"},
+        ]}
+
+        assert b.get_user_signups(ctx.guild.id, ctx.author.id) == [
+            b.tournament_signups[guild_key][0]
+        ]
+
+        await b.withdraw_signup(ctx, "open", "2")
+        assert "not found" in ctx.last_response
+        await b.withdraw_signup(ctx, "closed", "1")
+        assert "not found" in ctx.last_response
+        assert len(b.tournament_signups[guild_key]) == 3
+
+        await b.withdraw_signup(ctx, "open", "1")
+        assert "withdrawn" in ctx.last_response
+        assert len(b.tournament_signups[guild_key]) == 2

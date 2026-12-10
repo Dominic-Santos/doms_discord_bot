@@ -8,7 +8,7 @@ Commands are split by who should use them (see the Role-Based Commands section o
 
 - `/domsbot tournament ...` configures the bot (tournament mode, automatic stores, update posts). It changes how the bot behaves for the whole server, so it is for admins only.
 - `/organizer tournament ...` runs individual tournaments (create, list, close, clear sign-ups, delete). It is separate so organizers can run events without admin rights. Choose who can use it in Discord (Server Settings → Integrations); the bot does not check roles itself.
-- `/signup` is for players.
+- `/signup` and `/withdraw` are for players.
 
 ## Features
 
@@ -48,7 +48,7 @@ Sign-ups are off until an admin picks a mode:
 - Challenges and cups require a decklist; other events don't. Leagues are skipped. The format is standard.
 - Events are scraped daily at 09:30 or on demand with `sync`.
 - If an event is canceled, its tournament is removed. If it is rescheduled, its sign-ups are cleared and the cutoff is recalculated.
-- With `set_updates` on, created, canceled and moved tournaments are posted in the store events channel (`/events set_store_channel`), and an hourly check posts a reminder when a tournament has 1 hour or less left.
+- With `set_updates` on, created, canceled and moved tournaments are posted in the store events channel (`/events set_store_channel`) whether they are automatic or created and deleted by an organizer, and an hourly check posts a reminder when a tournament has 1 hour or less left.
 
 ### Other Setup Commands
 
@@ -170,6 +170,10 @@ Please select a tournament to sign up for:
   • Regional Championship - Expires: 2026-05-21 18:30:00
   • Local Qualifier - Expires: 2026-05-15 14:00:00
 ```
+
+## Withdrawing
+
+Players withdraw with `/withdraw`. It lists their own sign-ups in tournaments that are still open and removes the one they pick. Closed tournaments can't be withdrawn from; ask an organizer to clear them.
 
 ## Tournament Data Storage
 

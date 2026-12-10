@@ -403,6 +403,11 @@ class AdminBot:
         }
         
         self.save_tournaments()
+        await self.post_tournament_update(
+            str(ctx.guild.id),
+            f"Tournament **{name}** created, sign-ups close at "
+            f"{self.tournaments[tournament_id]['expires_at']}."
+        )
         
         await ctx.respond(
             (
@@ -464,7 +469,13 @@ class AdminBot:
         tournament_name = self.tournaments[tournament_id].get("name", tournament_id)
         del self.tournaments[tournament_id]
         self.save_tournaments()
-
+        self.clear_tournament_signups_for(str(ctx.guild.id), tournament_id)
+        self.save_tournament_signups()
+        await self.post_tournament_update(
+            str(ctx.guild.id),
+            f"Tournament **{tournament_name}** was canceled, "
+            "sign-ups were cleared."
+        )
         await ctx.respond(
             f"Tournament '{tournament_name}' has been deleted.",
             ephemeral=True
