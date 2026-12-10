@@ -2,6 +2,8 @@ import logging
 
 import discord
 
+from .messages import respond_chunked
+
 
 logger = logging.getLogger(__name__)
 
@@ -32,19 +34,16 @@ class ModalInteractionContext:
         )
 
     async def respond(self, message=None, ephemeral=False, **kwargs):
+        await respond_chunked(
+            self.send, message, ephemeral=ephemeral, **kwargs
+        )
+
+    async def send(self, message=None, **kwargs):
         if self.interaction.response.is_done():
-            await self.interaction.followup.send(
-                message,
-                ephemeral=ephemeral,
-                **kwargs,
-            )
+            await self.interaction.followup.send(message, **kwargs)
             return
 
-        await self.interaction.response.send_message(
-            message,
-            ephemeral=ephemeral,
-            **kwargs,
-        )
+        await self.interaction.response.send_message(message, **kwargs)
 
 
 class CommandModal(discord.ui.Modal):

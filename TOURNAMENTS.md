@@ -13,10 +13,50 @@ Commands are split by who should use them (see the Role-Based Commands section o
 ## Features
 
 - **Multiple Concurrent Tournaments**: Run several tournaments at the same time
-- **Data Persistence**: Tournaments are saved to JSON and survive bot restarts
+- **Tournament Modes**: Off, manual, automatic or both, per server
+- **Optional Decklists**: Each tournament can require a deck or not
+- **Data Persistence**: Tournaments and sign-ups are saved to JSON and survive bot restarts
 - **User-Friendly Selection**: Dropdown menu when multiple tournaments are open
 - **Tournament Tracking**: Each signup records which tournament it was for
-- **CSV Export**: Export signups with tournament information
+- **Sign-up Listing**: List players per tournament
+
+## Admin Setup
+
+Sign-ups are off until an admin picks a mode:
+
+```
+/domsbot tournament set_mode
+```
+
+| Mode | Behavior |
+| --- | --- |
+| `off` (default) | `/signup` says the feature is turned off. |
+| `manual` | Organizers create tournaments themselves. |
+| `automatic` | Tournaments are created from the events of added stores. |
+| `manual + automatic` | Both. |
+
+### Automatic Tournaments
+
+```
+/domsbot tournament add_store      # guid, cutoff
+/domsbot tournament remove_store   # guid
+/domsbot tournament set_updates    # on / off
+/domsbot tournament sync
+```
+
+- `add_store` takes a store GUID (see the README for how to find it) and a `cutoff`, which is when sign-ups close: `event start`, `1 hour before`, `12 hours before` or `the day before` (24 hours).
+- Challenges and cups require a decklist; other events don't. Leagues are skipped. The format is standard.
+- Events are scraped daily at 09:30 or on demand with `sync`.
+- If an event is canceled, its tournament is removed. If it is rescheduled, its sign-ups are cleared and the cutoff is recalculated.
+- With `set_updates` on, created, canceled and moved tournaments are posted in the store events channel (`/events set_store_channel`), and an hourly check posts a reminder when a tournament has 1 hour or less left.
+
+### Other Setup Commands
+
+```
+/domsbot tournament set_channel          # sign-up output channel
+/domsbot tournament test_channel
+/domsbot tournament update_signup_sheet
+```
 
 ## Organizer Commands
 
@@ -26,16 +66,20 @@ Commands are split by who should use them (see the Role-Based Commands section o
 /organizer tournament create
 ```
 
+Needs mode `manual` or `manual + automatic`.
+
 **Parameters:**
 - `name` (string): Display name for the tournament
 - `expire_datetime` (string): Expiration date/time in ISO format: `YYYY-MM-DD HH:MM:SS`
 - `format` (choice): `standard` or `expanded`
+- `require_decklist` (choice): `yes` or `no`. With `no`, players sign up without a deck.
 
 **Example:**
 ```
 Name: Regional Championship
 Expiration datetime: 2026-05-21 18:30:00
 Tournament format: standard
+Require decklist: yes
 ```
 
 ### List Tournaments
@@ -44,20 +88,38 @@ Tournament format: standard
 /organizer tournament list
 ```
 
-Shows all tournaments with their status (OPEN/CLOSED), expiration times, and tournament IDs.
+Shows all tournaments with their format, status (OPEN/CLOSED), expiration times, and tournament IDs.
 
 **Example Output:**
 ```
 Tournaments:
 
 Regional Championship (ID: `regional_championship`)
+  Format: standard
   Status: OPEN
   Expires: 2026-05-21 18:30:00
 
 Local Qualifier (ID: `local_qualifier`)
+  Format: expanded
   Status: CLOSED
   Expires: 2026-05-15 14:00:00
 ```
+
+### Close a Tournament
+
+```
+/organizer tournament close
+```
+
+Select an open tournament from the dropdown to close its sign-ups now.
+
+### Clear Sign-ups
+
+```
+/organizer tournament clear_signups
+```
+
+Select a tournament from the dropdown to clear its sign-ups. Other tournaments are untouched.
 
 ### Delete a Tournament
 
@@ -75,13 +137,16 @@ Tournament ID: local_qualifier
 
 ## User Sign-Up Flow
 
-Users sign up with `/signup` and complete the form:
+Users sign up with `/signup` and complete the form. If the selected tournament doesn't require a decklist, the deck and Limitless URL are skipped:
 
 ```
 /signup
 ```
 
 ### Tournament Selection Behavior
+
+0. **Mode Off**
+   - Bot responds that sign-ups are turned off
 
 1. **Zero Tournaments Open**
    - Bot responds: "No tournaments are open at this moment."
@@ -117,21 +182,33 @@ Tournaments are stored in `data/tournaments.json`:
     "tournaments": {
         "regional_championship": {
             "name": "Regional Championship",
+            "format": "standard",
             "expires_at": "2026-05-21 18:30:00",
-            "created_at": "2026-05-01 10:00:00"
+            "created_at": "2026-05-01 10:00:00",
+            "guild_id": "123456789012345678",
+            "source": "manual",
+            "require_decklist": true,
+            "reminded": false
         },
         "local_qualifier": {
             "name": "Local Qualifier",
+            "format": "expanded",
             "expires_at": "2026-05-15 14:00:00",
-            "created_at": "2026-05-01 10:00:00"
+            "created_at": "2026-05-01 10:00:00",
+            "guild_id": "123456789012345678",
+            "source": "manual",
+            "require_decklist": false,
+            "reminded": false
         }
     }
 }
 ```
 
+Automatic tournaments (`"source": "auto"`) use IDs like `auto_1a2b3c4d` and also store `store_guid`, `event_name` and `start`. Sign-ups are in `data/tournament_signups.json` and mode settings in `data/tournament_settings.json`.
+
 ### Tournament ID Generation
 
-Tournament IDs are automatically generated from the tournament name:
+Tournament IDs for manual tournaments are automatically generated from the tournament name:
 - Name converted to lowercase
 - Spaces replaced with underscores
 - If a duplicate ID exists, a counter is appended (e.g., `regional_championship_1`)
@@ -143,40 +220,45 @@ Tournament IDs are automatically generated from the tournament name:
 
 ## Signup Tracking
 
-### In-Memory Storage
+### Storage
 
-Signups are stored in memory by guild ID and include:
+Sign-ups are stored by guild ID in `data/tournament_signups.json` and include:
 - Tournament ID (which tournament the signup is for)
 - Format (standard or expanded)
 - Full name
 - Pokemon ID
 - Year of birth
-- Limitless URL
+- Limitless URL (empty for tournaments without a decklist)
 - Discord user ID
 - Timestamp
 
-### Export Signups
+### List Sign-ups
 
-Export current signups as CSV:
+List current sign-ups grouped by tournament:
 
 ```
 /organizer tournament signups
 ```
 
 **Example Output:**
-```csv
-format,full_name,pokemon_id,year_of_birth,tournament_id
-standard,John Doe,123456789,1995,regional_championship
-standard,Jane Smith,987654321,1998,regional_championship
-expanded,Bob Jones,555555555,2000,local_qualifier
+```text
+Tournament sign-ups:
+
+Regional Championship | standard
+John Doe | 123456789 | DOB: 1995
+Jane Smith | 987654321 | DOB: 1998
+
+Local Qualifier | expanded
+Bob Jones | 555555555 | DOB: 2000
 ```
 
 ### Signup Replacement
 
-If a user with the same `pokemon_id` signs up again:
-- Their previous signup is replaced
-- Tournament ID may change if they chose a different tournament
+If a user with the same `pokemon_id` signs up again for the same tournament:
+- Their previous signup for it is replaced
 - Timestamp is updated
+
+Signing up for a different tournament adds a separate entry.
 
 ## Best Practices
 
@@ -263,12 +345,25 @@ Example with timezone:
 2. No tournaments are actually open - check `/organizer tournament list`
 3. All tournaments are expired - create new ones or extend expiration times
 
-### Signup doesn't appear in CSV export
+### Signup doesn't appear in the sign-up list
 
 **Possible Causes:**
 1. Wrong server - signups are stored per guild
 2. Signup failed during validation - check bot response
-3. Signup was replaced - same `pokemon_id` can only have one active signup
+3. Signup was replaced - same `pokemon_id` can only have one active signup per tournament
+4. The tournament was canceled or rescheduled (automatic tournaments) or cleared by an organizer
+
+### Sign-ups say the feature is turned off
+
+An admin must set the mode to something other than `off` with `/domsbot tournament set_mode`.
+
+### Automatic tournaments aren't created
+
+**Possible Causes:**
+1. Mode is `off` or `manual`
+2. The store wasn't added with `/domsbot tournament add_store`, or its GUID is wrong
+3. The event is a League (skipped) or its sign-up cutoff has already passed
+4. Run `/domsbot tournament sync` to refresh now
 
 ## API Reference (For Developers)
 

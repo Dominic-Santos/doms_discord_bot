@@ -8,6 +8,7 @@ from .limitless import get_decklist_from_url, build_card_lookup
 from .core import validate_decklist, DATA_FOLDER
 from .helpers import CustomThread, MAINTENANCE_MODE_MESSAGE
 from .modals import CommandModal
+from .messages import respond_chunked
 
 USER_DECKLIST_FILE = f"{DATA_FOLDER}/user_decklists.json"
 
@@ -257,7 +258,8 @@ class DecklistBot:
 
         if error is not None:
             if is_component_interaction:
-                await interaction.followup.send(
+                await respond_chunked(
+                    interaction.followup.send,
                     f"Error checking deck: {error}",
                     ephemeral=True,
                 )
@@ -278,7 +280,9 @@ class DecklistBot:
             result_text += f"not valid! {result['expanded']['error']}"
 
         if is_component_interaction:
-            await interaction.followup.send(result_text, ephemeral=True)
+            await respond_chunked(
+                interaction.followup.send, result_text, ephemeral=True
+            )
             return
         await interaction.respond(result_text, ephemeral=True)
 

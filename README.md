@@ -22,6 +22,7 @@ sign-ups, primarily focused on the Pokemon TCG.
 - [Tournament Management](#tournament-management)
 - [Timed Tasks](#timed-tasks)
 - [Configuration Reference](#configuration-reference)
+- [Deck Validation](#deck-validation)
 - [Operational Notes](#operational-notes)
 - [Troubleshooting](#troubleshooting)
 - [Architecture](#architecture)
@@ -209,7 +210,18 @@ With `set_mode`, an event source set to channel only is announced in its channel
 
 ## Tournament Management
 
-The bot now supports multiple tournaments running simultaneously, each with their own expiration dates and names.
+The bot supports multiple tournaments running simultaneously, each with its own name, format, expiration date and decklist requirement. Tournaments belong to the server they were created in.
+
+Sign-ups are controlled by the tournament mode, set by an admin with `/domsbot tournament set_mode`:
+
+| Mode | Behavior |
+| --- | --- |
+| `off` (default) | `/signup` replies that the feature is turned off. |
+| `manual` | Organizers create tournaments with `/organizer tournament create`. |
+| `automatic` | The bot creates tournaments from the events of stores added with `/domsbot tournament add_store`. |
+| `manual + automatic` | Both. |
+
+Automatic tournaments are synced daily at 09:30 or on demand with `/domsbot tournament sync`. If an event is canceled or rescheduled, its tournament's sign-ups are cleared. See [TOURNAMENTS.md](TOURNAMENTS.md) for details.
 
 ### Tournament Creation and Management
 
@@ -227,11 +239,17 @@ Organizers use `/organizer` commands to manage tournaments:
 
 ### Tournament Storage
 
-Tournaments are persisted in `data/tournaments.json` and automatically loaded when the bot restarts. Each tournament stores:
+Tournaments are persisted in `data/tournaments.json` and automatically loaded when the bot restarts. Sign-ups are persisted in `data/tournament_signups.json` and per-server mode settings in `data/tournament_settings.json`. Each tournament stores:
 
 - `name`: Display name for the tournament
+- `format`: `standard` or `expanded`
 - `expires_at`: Expiration datetime (ISO format: `YYYY-MM-DD HH:MM:SS`)
 - `created_at`: Creation timestamp
+- `guild_id`: Server the tournament belongs to
+- `source`: `manual` or `auto`
+- `require_decklist`: Whether players must give a deck to sign up
+- `reminded`: Whether the 1 hour reminder was already sent
+- Automatic tournaments also store `store_guid`, `event_name` and `start`
 
 Example tournament data:
 ```json
@@ -239,13 +257,23 @@ Example tournament data:
     "tournaments": {
         "regional_championship": {
             "name": "Regional Championship",
+            "format": "standard",
             "expires_at": "2026-05-21 18:30:00",
-            "created_at": "2026-05-01 10:00:00"
+            "created_at": "2026-05-01 10:00:00",
+            "guild_id": "123456789012345678",
+            "source": "manual",
+            "require_decklist": true,
+            "reminded": false
         },
         "local_qualifier": {
             "name": "Local Qualifier",
+            "format": "expanded",
             "expires_at": "2026-05-15 14:00:00",
-            "created_at": "2026-05-01 10:00:00"
+            "created_at": "2026-05-01 10:00:00",
+            "guild_id": "123456789012345678",
+            "source": "manual",
+            "require_decklist": false,
+            "reminded": false
         }
     }
 }
@@ -255,6 +283,7 @@ Example tournament data:
 
 When a user signs up for a tournament:
 
+0. **Mode Off**: The user is told sign-ups are turned off.
 1. **Single Tournament Open**: Automatically selected, user signs up directly
 2. **Multiple Tournaments Open**: User shown dropdown menu to select tournament
 3. **No Tournaments Open**: Error message returned - "No tournaments are open at this moment."
@@ -263,7 +292,7 @@ Each signup records:
 - Tournament ID (for tracking which tournament the signup is for)
 - Standard tournament fields (name, Pokemon ID, year of birth, decklist)
 
-Signup listing with `/organizer tournament signups` includes tournament_id in the CSV export.
+`/organizer tournament signups` lists each tournament with its players (name, Pokemon ID and year of birth).
 
 ### Datetime Format
 
@@ -283,6 +312,8 @@ The bot includes scheduled tasks that run automatically.
 | Update banned cards | Daily at 8:00 | Refresh banned card data from Limitless for validation. |
 | Update sign-up sheet | Daily at 8:30 | Refresh tournament sign-up sheet image from the Play! Pokémon deck list PDF. |
 | Update events | Daily at 9:00 | Sync latest followed event data. |
+| Sync tournaments | Daily at 9:30 | Create, update and cancel automatic tournaments from followed store events. |
+| Tournament reminders | Every hour | Post a reminder in the store events channel (when updates are on) for tournaments with 1 hour or less left to sign up. |
 | Check newsfeed | Every 6 hours | Fetch latest Pokemon newsfeed posts from the PokéBeach Front Page News RSS feed. |
 
 ## Configuration Reference
@@ -328,13 +359,15 @@ Each refresh re-downloads every set (one request per set, about 5 minutes in tot
 ## Operational Notes
 
 - Maintenance mode affects multiple command groups and scheduled jobs.
-- Tournament data is persisted to `data/tournaments.json` and automatically loaded on bot startup.
+- Tournament data is persisted to `data/tournaments.json`, sign-ups to `data/tournament_signups.json` and tournament mode settings to `data/tournament_settings.json`; all are loaded on bot startup.
+- Saved decklists belong to the user, not the server, so `/domsbot data remove_everything` does not delete them.
 - Tournament expiration is checked in real-time when users attempt to sign up.
 - When multiple tournaments are open, users see a dropdown selector (pycord View component).
 - Event and newsfeed features rely on configured output channels.
 - Pokémon events are read from the event locator's JSON data (not page layout). A headless Chrome (seleniumbase) is only used to pass the site's bot check, so Chrome must be installed on the host.
 - Schedule times are based on server runtime local time.
-- Signups in memory are cleared only when manually removed; they persist across bot restarts with tournament data.
+- Discord limits messages to 2000 characters, so longer replies are split over several messages automatically (code blocks are closed and reopened across the split).
+- Sign-ups are cleared only when an organizer removes them, when their tournament is deleted, or when an automatic tournament is canceled or rescheduled. They persist across bot restarts.
 
 ## Troubleshooting
 
@@ -350,6 +383,8 @@ Common issues and quick fixes:
   - Run `/domsbot tournament update_signup_sheet`.
 - Legal cards are not loaded. Please try again later.
   - Run `/domsbot cards update_legal`.
+- Sign-ups say the feature is turned off
+  - An admin must set a tournament mode other than `off` with `/domsbot tournament set_mode`.
 - No tournaments are open at this moment.
   - Create tournaments using `/organizer tournament create` with a future expiration date.
 - No tournament selected (when dropdown is shown).
@@ -368,7 +403,7 @@ flowchart TD
     B --> H[Admin Module]
 
     D --> I[Tournaments DB<br/>tournaments.json]
-    D --> J[Signup Data<br/>In-Memory]
+    D --> J[Signup Data<br/>tournament_signups.json]
     D --> K[Tournament Output Channel]
     D --> L[Dropdown Selector<br/>Select View]
 

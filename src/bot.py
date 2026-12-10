@@ -5,6 +5,7 @@ from discord.ext import tasks
 
 from .core import DATA_FOLDER
 from .helpers import create_logger, check_dir
+from .messages import install_chunked_responses
 from .bot_decklist import DecklistBot
 from .bot_legalcards import LegalCardsBot
 from .bot_newsfeed import NewsfeedBot
@@ -23,6 +24,7 @@ class Bot(
             banned_sets: list = []
     ):
         self.bot = discord.Bot()
+        install_chunked_responses(self.bot)
         self.token = token
         self.maintenance = maintenance_mode
         self.password = password
